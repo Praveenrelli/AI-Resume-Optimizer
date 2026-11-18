@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ResumeProvider } from "./context/ResumeContext";
 import { Sidebar } from "./components/Sidebar";
@@ -20,19 +20,21 @@ import { Settings } from "./pages/Settings";
 function AppContent() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isOptimizerView = location.pathname === "/" || location.pathname === "/optimizer";
 
   const handleUploadSuccess = () => {
     navigate("/");
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F8FF] dark:bg-[#0B0F19] text-[#172554] dark:text-[#F8FAFC]">
+    <div className="flex min-h-screen bg-slate-50 text-slate-800">
       {/* Sidebar */}
       <Sidebar />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <Navbar onOpenUpload={() => setIsUploadOpen(true)} />
+        {!isOptimizerView && <Navbar onOpenUpload={() => setIsUploadOpen(true)} />}
 
         <main className="flex-1 overflow-y-auto">
           <Routes>
