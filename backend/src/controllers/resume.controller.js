@@ -8,14 +8,26 @@ import { calculateAtsScore } from "../services/atsScoring.service.js";
 export const uploadAndParseResume = async (req, res) => {
   try {
     const file = req.file;
-    if (!file) {
-      return res.status(400).json({ success: false, message: "Please upload a resume file." });
+    const resumeText = req.body.resumeText;
+
+    if (!file && (!resumeText || !resumeText.trim())) {
+      return res.status(400).json({ success: false, message: "Please upload a resume file or paste resume text." });
     }
 
-    console.log(`[Upload] Processing ${file.originalname} (${file.size} bytes)...`);
+    let rawText = "";
+    let extension = "txt";
+    let originalFileName = "Pasted_Resume.txt";
 
-    // 1. Extract text from file (PDF, DOCX, DOC, TXT)
-    const { rawText, extension } = await convertFileToText(file);
+    if (file) {
+      console.log(`[Upload] Processing ${file.originalname} (${file.size} bytes)...`);
+      const converted = await convertFileToText(file);
+      rawText = converted.rawText;
+      extension = converted.extension;
+      originalFileName = file.originalname;
+    } else {
+      console.log(`[Upload] Processing pasted resume text (${resumeText.length} chars)...`);
+      rawText = resumeText.trim();
+    }
 
     // 2. Parse structured data using AI
     console.log("[AI] Parsing resume fields with zero-hallucination engine...");
@@ -50,8 +62,8 @@ export const uploadAndParseResume = async (req, res) => {
       userId: req.user?._id || null,
       title: parsedData.personalInfo?.fullName
         ? `${parsedData.personalInfo.fullName}'s Resume`
-        : file.originalname,
-      originalFileName: file.originalname,
+        : originalFileName,
+      originalFileName: originalFileName,
       fileType: extension,
       rawText,
       ...parsedData,

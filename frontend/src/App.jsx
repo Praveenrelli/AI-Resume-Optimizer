@@ -7,12 +7,12 @@ import { Navbar } from "./components/Navbar";
 import { UploadModal } from "./components/UploadModal";
 
 // Pages
+import { KultResumeOptimizer } from "./pages/KultResumeOptimizer";
 import { UnifiedOptimizerStudio } from "./pages/UnifiedOptimizerStudio";
 import { Dashboard } from "./pages/Dashboard";
 import { MyResumes } from "./pages/MyResumes";
 import { ResumeAnalyzer } from "./pages/ResumeAnalyzer";
 import { AtsScoreChecker } from "./pages/AtsScoreChecker";
-import { ResumeOptimizer } from "./pages/ResumeOptimizer";
 import { JobMatcher } from "./pages/JobMatcher";
 import { ResumeBuilder } from "./pages/ResumeBuilder";
 import { Settings } from "./pages/Settings";
@@ -36,8 +36,9 @@ function AppContent() {
 
         <main className="flex-1 overflow-y-auto">
           <Routes>
-            <Route path="/" element={<UnifiedOptimizerStudio />} />
-            <Route path="/optimizer" element={<UnifiedOptimizerStudio />} />
+            <Route path="/" element={<KultResumeOptimizer />} />
+            <Route path="/optimizer" element={<KultResumeOptimizer />} />
+            <Route path="/studio" element={<UnifiedOptimizerStudio />} />
             <Route path="/dashboard" element={<Dashboard onOpenUpload={() => setIsUploadOpen(true)} />} />
             <Route path="/resumes" element={<MyResumes onOpenUpload={() => setIsUploadOpen(true)} />} />
             <Route path="/analyzer" element={<ResumeAnalyzer />} />
