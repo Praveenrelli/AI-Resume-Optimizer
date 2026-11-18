@@ -100,8 +100,8 @@ export function parseResumeHeuristic(rawText = "") {
   const githubMatch = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_-]+/i);
   const github = githubMatch ? githubMatch[0] : "";
 
-  const locMatch = text.match(/\b([A-Z][a-zA-Z\s]+,\s*[A-Z]{2}(?:\s+\d{5})?)\b/);
-  const location = locMatch ? locMatch[1] : "";
+  const locMatch = text.match(/\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?,\s*[A-Z]{2}(?:\s+\d{5})?)\b/);
+  const location = locMatch ? locMatch[1].trim() : "";
 
   // 2. Full Name & Headline
   // The first 1-2 non-empty lines that don't look like contact details contain Name and Title

@@ -658,13 +658,20 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               {headline && (
                 <div className="text-xs font-semibold text-slate-600 mt-0.5">{headline}</div>
               )}
-              <div className="mt-2 flex flex-wrap justify-center items-center gap-x-2 text-[10.5px] text-slate-600">
-                {personalInfo.email && <span>{personalInfo.email}</span>}
-                {personalInfo.phone && <span>• {personalInfo.phone}</span>}
-                {personalInfo.location && <span>• {personalInfo.location}</span>}
-                {personalInfo.linkedin && <span>• LinkedIn</span>}
-                {personalInfo.github && <span>• GitHub</span>}
-              </div>
+              {(() => {
+                const cleanLocation = personalInfo.location
+                  ? (personalInfo.location.match(/\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?,\s*[A-Z]{2}(?:\s+\d{5})?)\b/)?.[0] || personalInfo.location)
+                  : "";
+                return (
+                  <div className="mt-2 flex flex-wrap justify-center items-center gap-x-2 text-[10.5px] text-slate-600">
+                    {personalInfo.email && <span>{personalInfo.email}</span>}
+                    {personalInfo.phone && <span>• {personalInfo.phone}</span>}
+                    {cleanLocation && <span>• {cleanLocation}</span>}
+                    {personalInfo.linkedin && <span>• LinkedIn</span>}
+                    {personalInfo.github && <span>• GitHub</span>}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* TECHNICAL SKILLS (2-Column Layout matching Screenshot 5!) */}
