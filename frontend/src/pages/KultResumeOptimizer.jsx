@@ -880,11 +880,66 @@ University of Texas at Austin | Graduated May 2019`;
                       <strong className="text-slate-900">
                         {[edu.degree, edu.fieldOfStudy].filter(Boolean).join(" in ")}
                       </strong>
-                      <div className="text-[10px] text-slate-600">{edu.institution}</div>
+                      <div className="text-[10px] text-slate-600">{edu.institution || edu.school}</div>
                     </div>
                     <span className="text-[10px] text-slate-500 italic">
-                      {[edu.startDate, edu.graduationDate].filter(Boolean).join(" – ")}
+                      {[edu.startDate, edu.graduationDate || edu.endDate].filter(Boolean).join(" – ")}
                     </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Projects */}
+          {candidate.projects?.length > 0 && (
+            <div className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
+                Projects
+              </h2>
+              <div className="space-y-3">
+                {candidate.projects.map((proj, idx) => (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex justify-between items-baseline text-[11px]">
+                      <strong className="text-slate-900 font-bold">{proj.projectName || proj.name}</strong>
+                      <span className="text-[10px] text-slate-500 italic">
+                        {[proj.startDate, proj.endDate].filter(Boolean).join(" – ")}
+                      </span>
+                    </div>
+                    {proj.details && <p className="text-[10.5px] text-slate-700">{proj.details}</p>}
+                    {proj.bullets?.length > 0 && (
+                      <ul className="list-disc list-outside pl-4 space-y-1 text-[10.5px] text-slate-700 mt-1">
+                        {proj.bullets.map((b, bIdx) => (
+                          <li key={bIdx}>{b}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {proj.skills?.length > 0 && (
+                      <div className="text-[10px] text-blue-700 mt-0.5">
+                        <strong className="text-slate-700">Technologies: </strong>
+                        {proj.skills.join(" • ")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Certifications */}
+          {candidate.certifications?.length > 0 && (
+            <div className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
+                Certifications
+              </h2>
+              <div className="space-y-1.5">
+                {candidate.certifications.map((cert, idx) => (
+                  <div key={idx} className="flex justify-between items-baseline text-[11px]">
+                    <span className="font-semibold text-slate-900">
+                      {cert.certificationName || cert.name}
+                      {cert.issuingOrganization && ` — ${cert.issuingOrganization}`}
+                    </span>
+                    <span className="text-[10px] text-slate-500 italic">{cert.issueDate || cert.date}</span>
                   </div>
                 ))}
               </div>

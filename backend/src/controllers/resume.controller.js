@@ -1,7 +1,7 @@
 import { Resume } from "../models/Resume.js";
 import { AtsScore } from "../models/AtsScore.js";
 import { convertFileToText } from "../services/fileConversion.service.js";
-import { parseResumeWithAI } from "../services/aiParser.service.js";
+import { parseResumeWithAI, parseResumeHeuristic } from "../services/aiParser.service.js";
 import { calculateAtsScore } from "../services/atsScoring.service.js";
 
 // Upload and Parse Resume
@@ -35,20 +35,8 @@ export const uploadAndParseResume = async (req, res) => {
     try {
       parsedData = await parseResumeWithAI(rawText);
     } catch (aiErr) {
-      console.warn("[AI] AI parsing error, falling back to heuristic parsing:", aiErr.message);
-      // Fallback structure if AI key fails
-      parsedData = {
-        personalInfo: { fullName: file.originalname.replace(/\.[^/.]+$/, "") },
-        headline: "Professional",
-        summary: rawText.slice(0, 300),
-        technicalSkills: ["JavaScript", "HTML", "CSS"],
-        softSkills: ["Communication", "Teamwork"],
-        experiences: [],
-        education: [],
-        projects: [],
-        certifications: [],
-        languages: ["English"],
-      };
+      console.warn("[AI] AI parsing error, falling back to deterministic heuristic parsing:", aiErr.message);
+      parsedData = parseResumeHeuristic(rawText);
     }
 
     // 3. Compute baseline ATS Score
