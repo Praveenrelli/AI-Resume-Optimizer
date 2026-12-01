@@ -1,11 +1,14 @@
+import mongoose from "mongoose";
 import { Resume } from "../models/Resume.js";
 import { JobMatch } from "../models/JobMatch.js";
+import { isDbConnected } from "../config/db.js";
+import { fallbackStore } from "../config/fallbackStore.js";
 import { matchResumeWithJobDescription } from "../services/jobMatcher.service.js";
 
 export const matchJobDescription = async (req, res) => {
   try {
     const { resumeId } = req.params;
-    const { jobDescription, jobTitle = "", company = "" } = req.body;
+    const { jobDescription, jobTitle = "", company = "" } = req.body || {};
 
     if (!jobDescription || jobDescription.trim().length < 20) {
       return res.status(400).json({
@@ -14,7 +17,16 @@ export const matchJobDescription = async (req, res) => {
       });
     }
 
-    const resume = await Resume.findById(resumeId);
+    let resume;
+    if (!isDbConnected()) {
+      resume = fallbackStore.getResumeById(resumeId);
+    } else {
+      if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+        return res.status(404).json({ success: false, message: "Resume not found" });
+      }
+      resume = await Resume.findById(resumeId);
+    }
+
     if (!resume) {
       return res.status(404).json({ success: false, message: "Resume not found" });
     }
@@ -22,7 +34,7 @@ export const matchJobDescription = async (req, res) => {
     console.log(`[JobMatch] Matching resume ${resumeId} against JD...`);
     const matchAnalysis = await matchResumeWithJobDescription(resume, jobDescription, jobTitle);
 
-    const record = await JobMatch.create({
+    const payload = {
       resumeId,
       jobTitle,
       company,
@@ -34,7 +46,11 @@ export const matchJobDescription = async (req, res) => {
       missingKeywords: matchAnalysis.missingKeywords,
       experienceRelevance: matchAnalysis.experienceRelevance,
       recommendations: matchAnalysis.recommendations,
-    });
+    };
+
+    const record = isDbConnected()
+      ? await JobMatch.create(payload)
+      : fallbackStore.createJobMatch(payload);
 
     return res.status(200).json({
       success: true,

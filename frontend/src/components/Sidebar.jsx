@@ -21,23 +21,23 @@ export const Sidebar = () => {
   const { activeResume } = useResume();
 
   return (
-    <aside className="w-60 bg-[#1e293b] text-slate-200 flex flex-col h-screen sticky top-0 z-30 select-none shrink-0 shadow-lg transition-colors">
-      {/* KultWorks Brand Logo */}
-      <div className="h-16 flex items-center px-6 gap-3 border-b border-slate-700/60 bg-[#0f172a]">
-        <div className="w-8 h-8 rounded-lg bg-[#ea580c] flex items-center justify-center text-white font-black text-lg shadow-sm">
-          K
+    <aside className="w-60 bg-[#111827] text-slate-200 flex flex-col h-screen sticky top-0 z-30 select-none shrink-0 shadow-lg border-r border-slate-800/80 transition-colors">
+      {/* Brand Logo */}
+      <div className="h-16 flex items-center px-6 gap-3 border-b border-slate-800 bg-[#0B0F19]">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] flex items-center justify-center text-white shadow-sm shadow-blue-600/30">
+          <Sparkles className="w-4 h-4" />
         </div>
         <div>
-          <span className="font-extrabold text-white text-base tracking-tight block">
-            KULT WORKS
+          <span className="font-extrabold text-white text-sm tracking-tight block">
+            AI RESUME
           </span>
-          <span className="text-[10px] text-[#ea580c] font-bold uppercase tracking-wider block -mt-0.5">
+          <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider block -mt-0.5">
             Resume Optimizer
           </span>
         </div>
       </div>
 
-      {/* Navigation Links with KultWorks Orange Active State */}
+      {/* Navigation Links */}
       <nav className="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -48,8 +48,8 @@ export const Sidebar = () => {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                   isActive
-                    ? "bg-[#ea580c] text-white shadow-md shadow-orange-900/30"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                    ? "bg-[#2563EB] text-white shadow-md shadow-blue-900/40"
+                    : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
                 }`
               }
             >
@@ -62,7 +62,7 @@ export const Sidebar = () => {
 
       {/* Active Candidate Status Footer */}
       {activeResume && (
-        <div className="p-4 border-t border-slate-700/60 bg-[#0f172a]/60">
+        <div className="p-4 border-t border-slate-800 bg-[#0B0F19]/80">
           <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">
             Current Resume
           </div>

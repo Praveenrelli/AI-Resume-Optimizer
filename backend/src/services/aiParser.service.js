@@ -318,7 +318,7 @@ export function parseResumeHeuristic(rawText = "") {
     }
   }
 
-  return {
+  return normalizeParsedResume({
     personalInfo: {
       fullName,
       email,
@@ -337,6 +337,144 @@ export function parseResumeHeuristic(rawText = "") {
     projects: [],
     certifications: [],
     languages: ["English"],
+  });
+}
+
+const toSafeString = (val, fallback = "") => {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "object") return fallback;
+  return String(val).trim();
+};
+
+const toStringArray = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => (typeof item === "string" ? item.trim() : typeof item === "number" ? String(item) : ""))
+    .filter(Boolean);
+};
+
+const dedupeStrings = (arr) => {
+  const unique = [];
+  const seen = new Set();
+  arr.forEach((item) => {
+    const trimmed = String(item || "").trim();
+    if (trimmed && !seen.has(trimmed.toLowerCase())) {
+      seen.add(trimmed.toLowerCase());
+      unique.push(trimmed);
+    }
+  });
+  return unique;
+};
+
+/**
+ * Coerces LLM or heuristic output into a Mongoose-safe resume structure
+ * so unexpected null values or mismatched subdocument shapes never throw 500s.
+ */
+export function normalizeParsedResume(raw = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const pi = src.personalInfo && typeof src.personalInfo === "object" ? src.personalInfo : {};
+
+  const personalInfo = {
+    fullName: toSafeString(pi.fullName),
+    firstName: toSafeString(pi.firstName),
+    middleName: toSafeString(pi.middleName),
+    lastName: toSafeString(pi.lastName),
+    email: toSafeString(pi.email),
+    phone: toSafeString(pi.phone),
+    location: toSafeString(pi.location),
+    city: toSafeString(pi.city),
+    state: toSafeString(pi.state),
+    country: toSafeString(pi.country),
+    zip: toSafeString(pi.zip),
+    linkedin: toSafeString(pi.linkedin),
+    github: toSafeString(pi.github),
+    portfolio: toSafeString(pi.portfolio),
+  };
+
+  const experiences = Array.isArray(src.experiences)
+    ? src.experiences
+        .filter((exp) => exp && typeof exp === "object")
+        .map((exp) => ({
+          jobTitle: toSafeString(exp.jobTitle || exp.title),
+          companyName: toSafeString(exp.companyName || exp.company),
+          location: toSafeString(exp.location),
+          startDate: exp.startDate ? toSafeString(exp.startDate) : null,
+          endDate: exp.endDate ? toSafeString(exp.endDate) : null,
+          current: Boolean(exp.current),
+          keyResponsibilities: toSafeString(exp.keyResponsibilities || exp.description),
+          bullets: toStringArray(exp.bullets),
+          achievements: toStringArray(exp.achievements),
+        }))
+    : [];
+
+  const education = Array.isArray(src.education)
+    ? src.education
+        .filter((edu) => edu && typeof edu === "object")
+        .map((edu) => ({
+          school: toSafeString(edu.school || edu.institution),
+          degree: toSafeString(edu.degree),
+          fieldOfStudy: toSafeString(edu.fieldOfStudy || edu.major),
+          startDate: edu.startDate ? toSafeString(edu.startDate) : null,
+          endDate: edu.endDate || edu.graduationDate ? toSafeString(edu.endDate || edu.graduationDate) : null,
+          grade: edu.grade || edu.gpa ? toSafeString(edu.grade || edu.gpa) : null,
+          summary: edu.summary ? toSafeString(edu.summary) : null,
+        }))
+    : [];
+
+  const projects = Array.isArray(src.projects)
+    ? src.projects
+        .map((proj) => {
+          if (typeof proj === "string") {
+            return { projectName: proj.trim(), startDate: null, endDate: null, details: "", bullets: [], skills: [] };
+          }
+          if (!proj || typeof proj !== "object") return null;
+          return {
+            projectName: toSafeString(proj.projectName || proj.title || proj.name),
+            startDate: proj.startDate ? toSafeString(proj.startDate) : null,
+            endDate: proj.endDate ? toSafeString(proj.endDate) : null,
+            details: toSafeString(proj.details || proj.description),
+            bullets: toStringArray(proj.bullets),
+            skills: toStringArray(proj.skills || proj.technologies),
+          };
+        })
+        .filter(Boolean)
+    : [];
+
+  const certifications = Array.isArray(src.certifications)
+    ? src.certifications
+        .map((cert) => {
+          if (typeof cert === "string") {
+            return {
+              certificationName: cert.trim(),
+              issuingOrganization: "",
+              issueDate: null,
+              credentialId: null,
+              credentialUrl: null,
+            };
+          }
+          if (!cert || typeof cert !== "object") return null;
+          return {
+            certificationName: toSafeString(cert.certificationName || cert.name || cert.title),
+            issuingOrganization: toSafeString(cert.issuingOrganization || cert.issuer),
+            issueDate: cert.issueDate || cert.date ? toSafeString(cert.issueDate || cert.date) : null,
+            credentialId: cert.credentialId ? toSafeString(cert.credentialId) : null,
+            credentialUrl: cert.credentialUrl ? toSafeString(cert.credentialUrl) : null,
+          };
+        })
+        .filter(Boolean)
+    : [];
+
+  return {
+    personalInfo,
+    headline: toSafeString(src.headline),
+    summary: toSafeString(src.summary),
+    technicalSkills: dedupeStrings(toStringArray(src.technicalSkills)),
+    softSkills: dedupeStrings(toStringArray(src.softSkills)),
+    experiences,
+    education,
+    projects,
+    certifications,
+    languages: dedupeStrings(toStringArray(src.languages)),
   };
 }
 
@@ -378,27 +516,15 @@ export async function parseResumeWithAI(rawText) {
       ...(parsed || {}),
       personalInfo: {
         ...heuristic.personalInfo,
-        ...(parsed?.personalInfo || {}),
+        ...(parsed?.personalInfo && typeof parsed.personalInfo === "object" ? parsed.personalInfo : {}),
       },
-      experiences: (parsed?.experiences && parsed.experiences.length > 0) ? parsed.experiences : heuristic.experiences,
-      education: (parsed?.education && parsed.education.length > 0) ? parsed.education : heuristic.education,
-      technicalSkills: (parsed?.technicalSkills && parsed.technicalSkills.length > 0) ? parsed.technicalSkills : heuristic.technicalSkills,
+      experiences: Array.isArray(parsed?.experiences) && parsed.experiences.length > 0 ? parsed.experiences : heuristic.experiences,
+      education: Array.isArray(parsed?.education) && parsed.education.length > 0 ? parsed.education : heuristic.education,
+      technicalSkills: Array.isArray(parsed?.technicalSkills) && parsed.technicalSkills.length > 0 ? parsed.technicalSkills : heuristic.technicalSkills,
       summary: parsed?.summary || heuristic.summary,
       headline: parsed?.headline || heuristic.headline,
     };
   }
 
-  // Deduplicate skills (case-insensitive)
-  const uniqueTech = [];
-  const seenTech = new Set();
-  (parsed.technicalSkills || []).forEach((s) => {
-    const trimmed = String(s || "").trim();
-    if (trimmed && !seenTech.has(trimmed.toLowerCase())) {
-      seenTech.add(trimmed.toLowerCase());
-      uniqueTech.push(trimmed);
-    }
-  });
-  parsed.technicalSkills = uniqueTech;
-
-  return parsed;
+  return normalizeParsedResume(parsed);
 }

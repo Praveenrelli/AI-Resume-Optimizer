@@ -1,17 +1,16 @@
 // 10-Category Comprehensive ATS Scoring Engine
 
-export function calculateAtsScore(resumeData, jobDescription = "") {
-  const {
-    personalInfo = {},
-    summary = "",
-    technicalSkills = [],
-    softSkills = [],
-    experiences = [],
-    education = [],
-    projects = [],
-    certifications = [],
-    rawText = "",
-  } = resumeData;
+export function calculateAtsScore(resumeData = {}, jobDescription = "") {
+  const safeData = resumeData && typeof resumeData === "object" ? resumeData : {};
+  const personalInfo = safeData.personalInfo && typeof safeData.personalInfo === "object" ? safeData.personalInfo : {};
+  const summary = typeof safeData.summary === "string" ? safeData.summary : "";
+  const technicalSkills = Array.isArray(safeData.technicalSkills) ? safeData.technicalSkills : [];
+  const softSkills = Array.isArray(safeData.softSkills) ? safeData.softSkills : [];
+  const experiences = Array.isArray(safeData.experiences) ? safeData.experiences : [];
+  const education = Array.isArray(safeData.education) ? safeData.education : [];
+  const projects = Array.isArray(safeData.projects) ? safeData.projects : [];
+  const certifications = Array.isArray(safeData.certifications) ? safeData.certifications : [];
+  const rawText = typeof safeData.rawText === "string" ? safeData.rawText : "";
 
   const categories = {};
   const strengths = [];

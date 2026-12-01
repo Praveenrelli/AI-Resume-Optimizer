@@ -34,18 +34,18 @@ export const ResumeAnalysisLoadingModal = ({ open }) => {
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" />
 
-      {/* Modal matching Screenshots 3 & 4 */}
-      <div className="relative w-full max-w-lg mx-auto overflow-hidden rounded-3xl bg-white shadow-2xl border border-gray-100">
-        {/* Header Orange Banner */}
-        <div className="bg-[#ea580c] p-6 text-white">
+      {/* Modal Container */}
+      <div className="relative w-full max-w-lg mx-auto overflow-hidden rounded-3xl bg-white dark:bg-[#111827] shadow-2xl border border-[#E2E8F0] dark:border-[#1F2937]">
+        {/* Header Banner */}
+        <div className="bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] p-6 text-white">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               <div className="h-12 w-12 rounded-full border-4 border-white/30 border-t-white animate-spin" />
             </div>
 
             <div>
-              <h2 className="text-xl font-bold tracking-tight">Kult AI Resume Analysis</h2>
-              <p className="text-sm text-white/90">Processing your resume...</p>
+              <h2 className="text-xl font-bold tracking-tight">AI Resume Optimizer</h2>
+              <p className="text-sm text-white/90">Analyzing and optimizing your resume...</p>
             </div>
           </div>
         </div>
@@ -53,14 +53,14 @@ export const ResumeAnalysisLoadingModal = ({ open }) => {
         {/* Content */}
         <div className="p-6">
           {/* Current Task Box */}
-          <div className="mb-5 rounded-2xl bg-[#f5f3ff] border border-violet-100 p-4">
-            <p className="text-xs font-semibold text-slate-500 mb-1">
+          <div className="mb-5 rounded-2xl bg-[#F5F8FF] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 p-4">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-slate-400 mb-1">
               Current Task
             </p>
 
             <div className="flex items-center gap-2.5">
-              <div className="h-2.5 w-2.5 rounded-full bg-[#ea580c] animate-pulse" />
-              <span className="font-bold text-sm text-slate-800">
+              <div className="h-2.5 w-2.5 rounded-full bg-[#2563EB] animate-pulse" />
+              <span className="font-bold text-sm text-[#172554] dark:text-white">
                 {steps[currentStep]}
               </span>
             </div>
@@ -68,14 +68,14 @@ export const ResumeAnalysisLoadingModal = ({ open }) => {
 
           {/* Progress Bar */}
           <div className="mb-6">
-            <div className="flex justify-between text-xs font-bold text-[#ea580c] mb-2">
+            <div className="flex justify-between text-xs font-bold text-[#2563EB] dark:text-blue-400 mb-2">
               <span>Analysis Progress</span>
               <span>{progressPercent}%</span>
             </div>
 
-            <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[#E8F0FF] dark:bg-slate-800 overflow-hidden">
               <div
-                className="h-full bg-[#ea580c] transition-all duration-500 rounded-full"
+                className="h-full bg-[#2563EB] transition-all duration-500 rounded-full"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -90,23 +90,22 @@ export const ResumeAnalysisLoadingModal = ({ open }) => {
               return (
                 <div key={step} className="flex items-center gap-3 text-xs">
                   {completed ? (
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white font-bold text-[10px] shrink-0">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16A34A] text-white font-bold text-[10px] shrink-0">
                       ✓
                     </div>
                   ) : active ? (
-                    <div className="h-5 w-5 rounded-full border-2 border-[#ea580c] border-t-transparent animate-spin shrink-0" />
+                    <div className="h-5 w-5 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin shrink-0" />
                   ) : (
-                    <div className="h-5 w-5 rounded-full border-2 border-slate-200 shrink-0" />
+                    <div className="h-5 w-5 rounded-full border-2 border-slate-200 dark:border-slate-700 shrink-0" />
                   )}
 
                   <span
-                    className={`font-medium ${
-                      completed
-                        ? "text-slate-800"
-                        : active
-                        ? "text-[#ea580c] font-bold"
-                        : "text-slate-400"
-                    }`}
+                    className={`font-medium ${completed
+                      ? "text-[#172554] dark:text-slate-200"
+                      : active
+                        ? "text-[#2563EB] dark:text-blue-400 font-bold"
+                        : "text-slate-400 dark:text-slate-500"
+                      }`}
                   >
                     {step}
                   </span>
@@ -115,8 +114,8 @@ export const ResumeAnalysisLoadingModal = ({ open }) => {
             })}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-100 text-center">
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+          <div className="mt-6 pt-4 border-t border-[#E2E8F0] dark:border-[#1F2937] text-center">
+            <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed">
               Our AI is evaluating your resume against industry standards and ATS requirements.
             </p>
           </div>

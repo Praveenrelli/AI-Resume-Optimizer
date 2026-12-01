@@ -1,11 +1,24 @@
+import mongoose from "mongoose";
 import { Resume } from "../models/Resume.js";
+import { isDbConnected } from "../config/db.js";
+import { fallbackStore } from "../config/fallbackStore.js";
 import { generateResumeDocx, generatePdfFromHtml, generatePdfFromResume } from "../services/export.service.js";
+
+const findResumeForExport = async (resumeId) => {
+  if (!isDbConnected()) {
+    return fallbackStore.getResumeById(resumeId);
+  }
+  if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+    return null;
+  }
+  return Resume.findById(resumeId);
+};
 
 // Export resume as Word (.docx) - High-fidelity layout
 export const exportDocx = async (req, res) => {
   try {
     const { resumeId } = req.params;
-    const resume = await Resume.findById(resumeId);
+    const resume = await findResumeForExport(resumeId);
 
     if (!resume) {
       return res.status(404).json({ success: false, message: "Resume not found" });
@@ -37,7 +50,7 @@ export const exportPdf = async (req, res) => {
     let filename = "Resume_Optimized.pdf";
 
     if (resumeId) {
-      const resume = await Resume.findById(resumeId);
+      const resume = await findResumeForExport(resumeId);
       if (!resume) {
         return res.status(404).json({ success: false, message: "Resume not found" });
       }

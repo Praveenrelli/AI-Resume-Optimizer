@@ -7,23 +7,19 @@ import {
   Eye,
   ArrowLeft,
   Plus,
-  Check,
   X,
-  Loader2,
-  Trash2,
 } from "lucide-react";
 import { useResume } from "../context/ResumeContext";
 import {
   uploadResumeApi,
   getOptimizationSuggestionsApi,
-  applySuggestionApi,
   getExportDocxUrl,
 } from "../services/api";
 import { downloadResumePdf } from "../utils/exportResume";
 import { ResumePreviewModal } from "../components/ResumePreviewModal";
 import { ResumeAnalysisLoadingModal } from "../components/ResumeAnalysisLoadingModal";
 
-// Predefined role chips (like KultWorks ResumeOptimizer)
+// Predefined role chips for quick job description selection
 const ROLE_CHIPS = [
   {
     role: "Full Stack Developer",
@@ -47,7 +43,7 @@ const ROLE_CHIPS = [
   },
 ];
 
-export const KultResumeOptimizer = () => {
+export const AiResumeOptimizer = () => {
   const {
     activeResume,
     setActiveResume,
@@ -60,7 +56,7 @@ export const KultResumeOptimizer = () => {
   const [screen, setScreen] = useState(activeResume ? "results" : "input");
   const [activeTab, setActiveTab] = useState("report"); // "report" or "jd"
 
-  // Input states (Screenshot 2)
+  // Input states
   const [selectedFile, setSelectedFile] = useState(null);
   const [pasteResume, setPasteResume] = useState(false);
   const [resumeText, setResumeText] = useState("");
@@ -70,7 +66,7 @@ export const KultResumeOptimizer = () => {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Results states (Screenshot 5)
+  // Results states
   const [currentScore, setCurrentScore] = useState(activeResume?.latestAtsScore || 78);
   const [downloadFormat, setDownloadFormat] = useState("word"); // "word" or "pdf"
   const [selectedTemplate, setSelectedTemplate] = useState("default");
@@ -190,7 +186,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
         await fetchSuggestions(res.data.resume._id, demoJd);
       }
     } catch (err) {
-      setErrorMessage(err.message || "Failed to analyze demo resume.");
+      setErrorMessage(err.response?.data?.message || err.message || "Failed to analyze demo resume.");
     } finally {
       setLoading(false);
     }
@@ -229,7 +225,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
         await fetchSuggestions(res.data.resume._id, jobDescription);
       }
     } catch (err) {
-      setErrorMessage(err.message || "Something went wrong while optimizing resume.");
+      setErrorMessage(err.response?.data?.message || err.message || "Something went wrong while optimizing resume.");
     } finally {
       setLoading(false);
     }
@@ -327,7 +323,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
     updateActiveResume(updated);
   };
 
-  // Handle Download (Word or PDF matching KultWorks)
+  // Handle Download (Word or PDF)
   const handleDownloadClick = async () => {
     if (!modifiedResume) return;
     if (downloadFormat === "word") {
@@ -338,47 +334,46 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
   };
 
   // ========================================================
-  // SCREEN 1: INPUT SCREEN (Exact Match of Screenshot 2)
+  // SCREEN 1: INPUT SCREEN
   // ========================================================
   if (screen === "input") {
     return (
       <div className="h-full flex flex-col p-6 max-w-7xl mx-auto w-full">
-        {/* Loading Modal matching Screenshots 3 & 4 */}
         <ResumeAnalysisLoadingModal open={loading} />
 
-        {/* Top Tab matching Screenshot 2 */}
+        {/* Top Tab */}
         <div className="mb-4">
-          <span className="inline-block px-5 py-2 text-xs font-bold text-white bg-[#ea580c] rounded-t-lg shadow-xs">
+          <span className="inline-block px-5 py-2 text-xs font-bold text-white bg-[#2563EB] rounded-t-lg shadow-xs">
             Resume Optimizer
           </span>
         </div>
 
-        {/* Token Info Banner */}
-        <div className="mb-4 flex items-center justify-between bg-blue-50/80 p-3.5 rounded-lg border border-blue-100 text-sm">
-          <div className="text-blue-800 font-medium">
-            Available AI Tokens: <span className="font-bold text-blue-900">Unlimited</span>
+        {/* Status Info Banner */}
+        <div className="mb-4 flex items-center justify-between bg-[#E8F0FF]/80 dark:bg-blue-950/40 p-3.5 rounded-xl border border-blue-200/70 dark:border-blue-900 text-sm">
+          <div className="text-[#172554] dark:text-blue-200 font-medium">
+            Available AI Tokens: <span className="font-bold text-[#2563EB] dark:text-blue-400">Unlimited</span>
           </div>
-          <div className="text-xs text-blue-600">
-            1 token will be deducted per optimization
+          <div className="text-xs text-[#2563EB] dark:text-blue-300 font-medium">
+            AI-powered ATS keyword &amp; bullet optimization
           </div>
         </div>
 
         {/* Subheader */}
         <div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight">AI Optimize</h1>
-          <p className="text-xs text-slate-500 mt-1 mb-5">
+          <h1 className="text-xl font-bold text-[#172554] dark:text-white tracking-tight">AI Optimize</h1>
+          <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 mb-5">
             Smarter, simpler, faster resume tailoring
           </p>
 
-          {/* Two Side-by-Side Cards (Screenshot 2) */}
+          {/* Two Side-by-Side Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* CARD 1: UPLOAD RESUME */}
-            <div className="p-6 bg-white rounded-xl shadow-md border border-slate-100 flex flex-col justify-between">
+            <div className="p-6 bg-white dark:bg-[#111827] rounded-2xl shadow-card border border-[#E2E8F0] dark:border-[#1F2937] flex flex-col justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-slate-800">
+                <h2 className="text-sm font-semibold text-[#172554] dark:text-white">
                   1. Upload your Resume
                 </h2>
-                <p className="text-xs text-slate-500 mt-1 mb-4">
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 mb-4">
                   For the best ATS score, upload your resume in PDF or DOCX format. We’ll parse it instantly.
                 </p>
 
@@ -396,10 +391,10 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       if (e.dataTransfer.files?.[0]) handleFilesChange(e.dataTransfer.files[0]);
                     }}
                     onClick={() => fileInputRef.current?.click()}
-                    className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer bg-white ${
+                    className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer bg-white dark:bg-slate-900/50 ${
                       isDragging
-                        ? "border-[#ea580c] bg-orange-50/20"
-                        : "border-blue-200 hover:border-orange-400"
+                        ? "border-[#2563EB] bg-[#E8F0FF]/50 dark:bg-blue-950/30"
+                        : "border-blue-200 dark:border-slate-700 hover:border-[#2563EB]"
                     }`}
                   >
                     <input
@@ -412,20 +407,20 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       }}
                     />
 
-                    <div className="w-12 h-12 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                      <Upload className="w-6 h-6 text-slate-400" />
+                    <div className="w-12 h-12 rounded-xl bg-[#E8F0FF] dark:bg-blue-950/60 text-[#2563EB] flex items-center justify-center mx-auto mb-3">
+                      <Upload className="w-6 h-6" />
                     </div>
 
-                    <p className="text-xs text-slate-700">
+                    <p className="text-xs text-[#172554] dark:text-slate-200">
                       Drop your file here, or{" "}
-                      <span className="text-[#ea580c] font-semibold underline">browse</span>
+                      <span className="text-[#2563EB] dark:text-blue-400 font-semibold underline">browse</span>
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Supported file types: .pdf,.docx,.doc
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">
+                      Supported file types: .pdf, .docx, .doc
                     </p>
 
                     {selectedFile && (
-                      <div className="mt-3 inline-flex items-center gap-2 bg-orange-50 border border-orange-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#ea580c]">
+                      <div className="mt-3 inline-flex items-center gap-2 bg-[#E8F0FF] dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#2563EB] dark:text-blue-300">
                         <span className="truncate max-w-[220px]">{selectedFile.name}</span>
                         <button
                           onClick={(e) => {
@@ -447,7 +442,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       value={resumeText}
                       onChange={(e) => setResumeText(e.target.value)}
                       placeholder="Paste your resume here..."
-                      className="w-full text-xs p-3.5 rounded-xl border border-slate-200 text-slate-800 outline-none focus:border-[#ea580c]"
+                      className="w-full text-xs p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#172554] dark:text-slate-100 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
                     />
                   </div>
                 )}
@@ -458,7 +453,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       setPasteResume(!pasteResume);
                       setSelectedFile(null);
                     }}
-                    className="text-xs font-semibold text-[#ea580c] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
                   >
                     {pasteResume ? "Or Upload Resume File Instead" : "Or Paste Resume Text"}
                   </button>
@@ -467,12 +462,12 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
             </div>
 
             {/* CARD 2: ADD JOB DESCRIPTION */}
-            <div className="p-6 bg-white rounded-xl shadow-md border border-slate-100 flex flex-col justify-between">
+            <div className="p-6 bg-white dark:bg-[#111827] rounded-2xl shadow-card border border-[#E2E8F0] dark:border-[#1F2937] flex flex-col justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-slate-800">
+                <h2 className="text-sm font-semibold text-[#172554] dark:text-white">
                   2. Add Job Description
                 </h2>
-                <p className="text-xs text-slate-500 mt-1 mb-3">
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 mb-3">
                   Paste a full JD or pick a sample role to get started.
                 </p>
 
@@ -485,8 +480,8 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       onClick={() => handleRoleChipClick(item)}
                       className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
                         selectedRole === item.role
-                          ? "bg-[#ea580c] text-white border-[#ea580c]"
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300"
+                          ? "bg-[#2563EB] text-white border-[#2563EB]"
+                          : "bg-[#F5F8FF] dark:bg-slate-800 text-[#172554] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/60"
                       }`}
                     >
                       {item.role}
@@ -502,7 +497,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                     if (selectedRole) setSelectedRole("");
                   }}
                   placeholder="Paste a Job Description below"
-                  className="w-full text-xs p-3.5 rounded-xl border border-slate-200 text-slate-800 outline-none focus:border-[#ea580c]"
+                  className="w-full text-xs p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#172554] dark:text-slate-100 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
                 />
               </div>
             </div>
@@ -511,17 +506,17 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
 
         {/* Error message */}
         {errorMessage && (
-          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs font-semibold text-center">
+          <div className="mt-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-red-600 dark:text-red-300 text-xs font-semibold text-center">
             {errorMessage}
           </div>
         )}
 
-        {/* Bottom Action Bar matching Screenshot 2 */}
+        {/* Bottom Action Bar */}
         <div className="mt-8 flex items-center justify-end gap-3 pb-6">
           <button
             onClick={handleLoadDemo}
             disabled={loading}
-            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+            className="px-4 py-2.5 bg-white dark:bg-slate-800 hover:bg-[#E8F0FF] dark:hover:bg-slate-700 text-[#172554] dark:text-slate-200 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold rounded-xl transition-all cursor-pointer"
           >
             ⚡ Try Demo Resume (1-Click)
           </button>
@@ -529,7 +524,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
           <button
             onClick={handleOptimizeSubmit}
             disabled={loading || (!selectedFile && !resumeText.trim()) || !jobDescription.trim()}
-            className="px-6 py-2.5 bg-[#ea580c] hover:bg-[#c2410c] text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-6 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl shadow-sm shadow-blue-600/25 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Optimize Resume
           </button>
@@ -539,7 +534,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
   }
 
   // ========================================================
-  // SCREEN 2: RESULTS SCREEN (Exact Match of Screenshot 5)
+  // SCREEN 2: RESULTS SCREEN
   // ========================================================
   const candidate = modifiedResume || activeResume || {};
   const {
@@ -554,14 +549,14 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
 
   return (
     <div className="h-full flex flex-col p-6 max-w-[1800px] mx-auto w-full">
-      {/* Top Tabs matching Screenshot 5 */}
-      <div className="flex items-center gap-2 border-b border-slate-200 mb-4">
+      {/* Top Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#E2E8F0] dark:border-[#1F2937] mb-4">
         <button
           onClick={() => setActiveTab("report")}
           className={`px-5 py-2 text-xs font-bold rounded-t-lg transition-all cursor-pointer ${
             activeTab === "report"
-              ? "bg-[#ea580c] text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#2563EB] text-white shadow-xs"
+              : "text-[#64748B] dark:text-slate-400 hover:text-[#172554] dark:hover:text-white"
           }`}
         >
           Resume Report
@@ -571,26 +566,26 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
           onClick={() => setActiveTab("jd")}
           className={`px-5 py-2 text-xs font-bold rounded-t-lg transition-all cursor-pointer ${
             activeTab === "jd"
-              ? "bg-[#ea580c] text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#2563EB] text-white shadow-xs"
+              : "text-[#64748B] dark:text-slate-400 hover:text-[#172554] dark:hover:text-white"
           }`}
         >
           Job Description
         </button>
       </div>
 
-      {/* Header Bar matching Screenshot 5 */}
+      {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-xl font-bold text-[#172554] dark:text-white tracking-tight">
             Resume Scan Results
           </h1>
         </div>
 
-        {/* Right Controls matching Screenshot 5 */}
-        <div className="flex items-center gap-3">
+        {/* Right Controls */}
+        <div className="flex items-center gap-3 flex-wrap">
           {/* OVERALL MATCH SCORE */}
-          <div className="text-xs font-extrabold text-[#16a34a] uppercase tracking-wider">
+          <div className="text-xs font-extrabold text-[#16A34A] dark:text-emerald-400 uppercase tracking-wider">
             OVERALL MATCH SCORE: <span className="text-base">{currentScore}%</span>
           </div>
 
@@ -598,25 +593,25 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
           <select
             value={downloadFormat}
             onChange={(e) => setDownloadFormat(e.target.value)}
-            className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 outline-none cursor-pointer"
+            className="text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5 bg-white dark:bg-slate-800 text-[#172554] dark:text-slate-200 outline-none cursor-pointer"
           >
             <option value="word">Word ⌵</option>
             <option value="pdf">PDF ⌵</option>
           </select>
 
-          {/* Orange Circular Download Button */}
+          {/* Circular Download Button */}
           <button
             onClick={handleDownloadClick}
-            className="w-8 h-8 rounded-full bg-[#ea580c] hover:bg-[#c2410c] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
             title={`Download ${downloadFormat.toUpperCase()}`}
           >
             <Download className="w-4 h-4" />
           </button>
 
-          {/* Orange Circular Preview Button */}
+          {/* Circular Preview Button */}
           <button
             onClick={() => setShowPreviewModal(true)}
-            className="w-8 h-8 rounded-full bg-[#ea580c] hover:bg-[#c2410c] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
             title="Preview Full A4 Document"
           >
             <Eye className="w-4 h-4" />
@@ -626,16 +621,16 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
           <select
             value={selectedTemplate}
             onChange={(e) => setSelectedTemplate(e.target.value)}
-            className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 outline-none cursor-pointer"
+            className="text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5 bg-white dark:bg-slate-800 text-[#172554] dark:text-slate-200 outline-none cursor-pointer"
           >
             <option value="default">Default ⌵</option>
             <option value="modern">Modern Clean ⌵</option>
           </select>
 
-          {/* Dark Back Button matching Screenshot 5 */}
+          {/* Back Button */}
           <button
             onClick={() => setScreen("input")}
-            className="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-4 py-1.5 bg-[#111827] hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -644,12 +639,12 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
       </div>
 
       {/* ========================================================
-          MAIN 2-COLUMN SPLIT VIEW (Screenshot 5)
+          MAIN 2-COLUMN SPLIT VIEW
           ======================================================== */}
       {activeTab === "report" ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-          {/* LEFT COLUMN: THE RESUME DOCUMENT (Screenshot 5 buildTemplate1) */}
-          <div className="bg-white p-8 sm:p-12 shadow-md rounded-xl border border-slate-200 font-sans text-xs leading-relaxed max-h-[calc(100vh-200px)] overflow-y-auto">
+          {/* LEFT COLUMN: THE RESUME DOCUMENT */}
+          <div className="bg-white p-8 sm:p-12 shadow-md rounded-2xl border border-[#E2E8F0] font-sans text-xs leading-relaxed max-h-[calc(100vh-200px)] overflow-y-auto">
             {/* Header */}
             <div className="text-center border-b-2 border-slate-900 pb-3 mb-5">
               <h1 className="text-2xl font-bold uppercase tracking-tight text-slate-900">
@@ -674,7 +669,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               })()}
             </div>
 
-            {/* TECHNICAL SKILLS (2-Column Layout matching Screenshot 5!) */}
+            {/* TECHNICAL SKILLS */}
             {technicalSkills.length > 0 && (
               <div className="mb-5">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
@@ -800,15 +795,15 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
             )}
           </div>
 
-          {/* RIGHT COLUMN: SUGGESTIONS CHECKLIST (Screenshot 5) */}
+          {/* RIGHT COLUMN: SUGGESTIONS CHECKLIST */}
           <div className="flex flex-col gap-6 max-h-[calc(100vh-200px)] overflow-y-auto pb-6">
-            {/* 1. Summary Suggestions Card (Screenshot 5) */}
-            <div className="bg-white p-6 shadow-md rounded-xl border border-slate-100 space-y-3">
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-600" />
+            {/* 1. Summary Suggestions Card */}
+            <div className="bg-white dark:bg-[#111827] p-6 shadow-card rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] space-y-3">
+              <h3 className="font-bold text-[#172554] dark:text-white text-sm flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#2563EB]" />
                 Summary Suggestions
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#64748B] dark:text-slate-400">
                 Suggestions related to your summary section.
               </p>
 
@@ -818,15 +813,15 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 ]).map((tip, idx) => (
                   <div
                     key={idx}
-                    className="p-4 rounded-xl border border-slate-100 bg-white shadow-xs text-xs text-slate-700 leading-relaxed flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                    className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F8FF]/50 dark:bg-slate-900/60 shadow-xs text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                   >
                     <p className="flex-1">{tip}</p>
                     <button
                       onClick={() => handleApplySummary(tip)}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-all cursor-pointer ${
                         appliedSuggestions.has("summary_opt")
-                          ? "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
-                          : "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
+                          ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900 hover:bg-red-100"
+                          : "bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                       }`}
                     >
                       {appliedSuggestions.has("summary_opt") ? "Remove" : "+ Add"}
@@ -836,14 +831,14 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               </div>
             </div>
 
-            {/* 2. Skills Suggestions Card (Screenshot 5) */}
+            {/* 2. Skills Suggestions Card */}
             {missingSkills.length > 0 && (
-              <div className="bg-white p-6 shadow-md rounded-xl border border-slate-100 space-y-3">
-                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#ea580c]" />
+              <div className="bg-white dark:bg-[#111827] p-6 shadow-card rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] space-y-3">
+                <h3 className="font-bold text-[#172554] dark:text-white text-sm flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#0F766E] dark:text-teal-400" />
                   Skills Suggestions
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Suggestions related to your skills section. Click to add to your resume.
                 </p>
 
@@ -856,8 +851,8 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                         onClick={() => handleToggleSkill(skill)}
                         className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
                           isApplied
-                            ? "bg-green-100 text-green-800 border-green-300"
-                            : "bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200"
+                            ? "bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                            : "bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 text-[#0F766E] dark:text-teal-300 border-teal-200 dark:border-teal-800"
                         }`}
                       >
                         <span>{skill}</span>
@@ -869,15 +864,15 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               </div>
             )}
 
-            {/* 3. Experience Suggestions Card (Screenshot 5) */}
+            {/* 3. Experience Suggestions Card */}
             {suggestions.length > 0 && (
-              <div className="bg-white p-6 shadow-md rounded-xl border border-slate-100 space-y-4">
+              <div className="bg-white dark:bg-[#111827] p-6 shadow-card rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#ea580c]" />
+                  <h3 className="font-bold text-[#172554] dark:text-white text-sm flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                     Experience Suggestions
                   </h3>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[#64748B] dark:text-slate-400">
                     {suggestions.length} Improvements Available
                   </span>
                 </div>
@@ -890,14 +885,16 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                       <div
                         key={sug.id}
                         className={`p-4 rounded-xl border transition-all shadow-xs space-y-2.5 ${
-                          isApplied ? "border-green-300 bg-green-50/20" : "border-slate-100 bg-white"
+                          isApplied
+                            ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20"
+                            : "border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/50"
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase text-slate-500">
+                          <span className="text-[10px] font-bold uppercase text-[#64748B] dark:text-slate-400">
                             {sug.section || "Work Experience"}
                           </span>
-                          <span className="text-[10px] font-bold text-[#16a34a] bg-green-50 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[#16A34A] dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full">
                             +{sug.scoreImpact || 3}% Match
                           </span>
                         </div>
@@ -908,7 +905,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                           </div>
                         )}
 
-                        <div className="text-xs text-slate-800 font-medium">
+                        <div className="text-xs text-[#172554] dark:text-slate-200 font-medium">
                           {sug.enhanced}
                         </div>
 
@@ -917,8 +914,8 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                             onClick={() => handleToggleExperienceSuggestion(sug)}
                             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                               isApplied
-                                ? "bg-red-50 hover:bg-red-100 text-red-600 border border-red-200"
-                                : "bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200"
+                                ? "bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900"
+                                : "bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                             }`}
                           >
                             {isApplied ? "Remove" : "+ Add to Experience"}
@@ -934,9 +931,9 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
         </div>
       ) : (
         /* JOB DESCRIPTION TAB */
-        <div className="bg-white p-6 rounded-xl shadow-md border border-slate-100">
-          <h2 className="text-base font-bold text-slate-800 mb-3">Target Job Description</h2>
-          <div className="p-4 bg-slate-50 rounded-xl text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+        <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl shadow-card border border-[#E2E8F0] dark:border-[#1F2937]">
+          <h2 className="text-base font-bold text-[#172554] dark:text-white mb-3">Target Job Description</h2>
+          <div className="p-4 bg-[#F5F8FF] dark:bg-slate-900 rounded-xl text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed border border-[#E2E8F0] dark:border-slate-800">
             {jobDescription || "No Job Description was provided during optimization."}
           </div>
         </div>

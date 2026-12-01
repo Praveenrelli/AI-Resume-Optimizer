@@ -39,6 +39,7 @@ export const ResumeProvider = ({ children }) => {
   const selectResume = async (id) => {
     try {
       setLoading(true);
+      setError(null);
       const res = await getResumeByIdApi(id);
       if (res.data.success) {
         setActiveResume(res.data.resume);

@@ -7,7 +7,7 @@ import { Navbar } from "./components/Navbar";
 import { UploadModal } from "./components/UploadModal";
 
 // Pages
-import { KultResumeOptimizer } from "./pages/KultResumeOptimizer";
+import { AiResumeOptimizer } from "./pages/AiResumeOptimizer";
 import { UnifiedOptimizerStudio } from "./pages/UnifiedOptimizerStudio";
 import { Dashboard } from "./pages/Dashboard";
 import { MyResumes } from "./pages/MyResumes";
@@ -28,7 +28,7 @@ function AppContent() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-800">
+    <div className="flex min-h-screen bg-[#F5F8FF] dark:bg-[#0B0F19] text-[#172554] dark:text-slate-100 transition-colors">
       {/* Sidebar */}
       <Sidebar />
 
@@ -38,8 +38,8 @@ function AppContent() {
 
         <main className="flex-1 overflow-y-auto">
           <Routes>
-            <Route path="/" element={<KultResumeOptimizer />} />
-            <Route path="/optimizer" element={<KultResumeOptimizer />} />
+            <Route path="/" element={<AiResumeOptimizer />} />
+            <Route path="/optimizer" element={<AiResumeOptimizer />} />
             <Route path="/studio" element={<UnifiedOptimizerStudio />} />
             <Route path="/dashboard" element={<Dashboard onOpenUpload={() => setIsUploadOpen(true)} />} />
             <Route path="/resumes" element={<MyResumes onOpenUpload={() => setIsUploadOpen(true)} />} />
