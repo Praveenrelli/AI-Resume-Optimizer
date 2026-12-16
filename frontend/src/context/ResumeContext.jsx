@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import {
+  createResumeApi,
   getResumesApi,
   getResumeByIdApi,
   uploadResumeApi,
   recalculateAtsScoreApi,
   updateResumeApi,
+  saveResumeVersionApi,
 } from "../services/api";
 
 const ResumeContext = createContext();
@@ -76,23 +78,68 @@ export const ResumeProvider = ({ children }) => {
     }
   };
 
+  const createNewResume = async (resumeData) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await createResumeApi(resumeData);
+      if (res.data.success) {
+        setActiveResume(res.data.resume);
+        setActiveAtsScore(res.data.atsScore);
+        await fetchResumes();
+        return res.data;
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      setError(msg);
+      throw new Error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const updateActiveResume = async (updatedData) => {
-    if (!activeResume) return;
+    if (!activeResume) return null;
     try {
       const res = await updateResumeApi(activeResume._id, updatedData);
       if (res.data.success) {
         setActiveResume(res.data.resume);
+        return res.data.resume;
       }
     } catch (err) {
       console.error("Update resume error:", err);
     }
+    return null;
   };
 
-  const recalculateScore = async (targetJd = "") => {
-    if (!activeResume) return;
+  const saveResumeVersion = async (versionType = "optimized", data = null, label = "", targetJd = "") => {
+    if (!activeResume) return null;
     setLoading(true);
     try {
-      const res = await recalculateAtsScoreApi(activeResume._id, targetJd);
+      const res = await saveResumeVersionApi(activeResume._id, {
+        versionType,
+        data: data || activeResume,
+        label,
+        jobDescription: targetJd,
+      });
+      if (res.data.success) {
+        setActiveResume(res.data.resume);
+        await fetchResumes();
+        return res.data;
+      }
+    } catch (err) {
+      console.error("Save version error:", err);
+    } finally {
+      setLoading(false);
+    }
+    return null;
+  };
+
+  const recalculateScore = async (targetJd = "", resumeData = null) => {
+    if (!activeResume) return null;
+    setLoading(true);
+    try {
+      const res = await recalculateAtsScoreApi(activeResume._id, targetJd, resumeData);
       if (res.data.success) {
         setActiveAtsScore(res.data.score);
         setScoreComparison(res.data.comparison);
@@ -100,12 +147,14 @@ export const ResumeProvider = ({ children }) => {
           ...prev,
           latestAtsScore: res.data.score.overallScore,
         }));
+        return res.data;
       }
     } catch (err) {
       console.error("Recalculate error:", err);
     } finally {
       setLoading(false);
     }
+    return null;
   };
 
   useEffect(() => {
@@ -128,7 +177,9 @@ export const ResumeProvider = ({ children }) => {
         fetchResumes,
         selectResume,
         uploadResume,
+        createNewResume,
         updateActiveResume,
+        saveResumeVersion,
         recalculateScore,
       }}
     >

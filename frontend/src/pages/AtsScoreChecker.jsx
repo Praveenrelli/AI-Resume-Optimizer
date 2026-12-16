@@ -34,12 +34,17 @@ export const AtsScoreChecker = () => {
     );
   }
 
-  const score = activeAtsScore?.overallScore || activeResume.latestAtsScore || 70;
+  const score = activeAtsScore?.overallScore ?? activeResume.latestAtsScore ?? 70;
   const categories = activeAtsScore?.categories || {};
   const strengths = activeAtsScore?.strengths || [];
   const weaknesses = activeAtsScore?.weaknesses || [];
   const missingInfo = activeAtsScore?.missingInformation || [];
+  const matchingSkills = activeAtsScore?.matchingSkills || [];
+  const missingSkills = activeAtsScore?.missingSkills || [];
+  const matchingKeywords = activeAtsScore?.matchingKeywords || [];
+  const missingKeywords = activeAtsScore?.missingKeywords || [];
   const recommendations = activeAtsScore?.recommendations || [];
+  const categoryCount = Object.keys(categories).length;
 
   const handleRecalculate = () => {
     recalculateScore(jobDescription);
@@ -223,20 +228,65 @@ export const AtsScoreChecker = () => {
           )}
         </div>
 
-        {/* Right Column: 10 Categories Breakdown & Improvement Recommendations */}
+        {/* Right Column: Category Breakdown, Keywords & Recommendations */}
         <div className="lg:col-span-8 space-y-6">
           <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] p-6 shadow-xs">
             <div className="flex items-center justify-between mb-1">
               <h2 className="font-bold text-[#172554] dark:text-white text-base">
-                Category-Wise ATS Breakdown (10 Pillars)
+                Category-Wise ATS Breakdown ({categoryCount || 12} Pillars)
               </h2>
-              <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">10 Pillars Evaluated</span>
+              <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+                {categoryCount || 12} Pillars Evaluated
+              </span>
             </div>
             <p className="text-xs text-[#64748B] dark:text-slate-400 mb-5">
               Click any section below to see specific recommendations and detected flaws.
             </p>
             <CategoryBreakdown categories={categories} />
           </div>
+
+          {/* Matching & Missing Keywords / Skills */}
+          {(matchingSkills.length > 0 || missingSkills.length > 0 || matchingKeywords.length > 0 || missingKeywords.length > 0) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] p-5 shadow-xs space-y-3">
+                <h3 className="font-bold text-xs uppercase tracking-wider text-[#16A34A] dark:text-emerald-400">
+                  Matching Skills &amp; Keywords ({matchingSkills.length + matchingKeywords.length})
+                </h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {[...new Set([...matchingSkills, ...matchingKeywords])].map((kw, i) => (
+                    <span
+                      key={i}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#16A34A] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                    >
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1F2937] p-5 shadow-xs space-y-3">
+                <h3 className="font-bold text-xs uppercase tracking-wider text-[#D97706] dark:text-amber-400">
+                  Missing Requirements &amp; Keywords ({missingSkills.length + missingKeywords.length})
+                </h3>
+                {missingSkills.length === 0 && missingKeywords.length === 0 ? (
+                  <p className="text-xs text-[#64748B] dark:text-slate-400">
+                    Paste a target Job Description above to detect missing role-specific requirements.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {[...new Set([...missingSkills, ...missingKeywords])].map((kw, i) => (
+                      <span
+                        key={i}
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-[#D97706] dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Recommendations List */}
           {recommendations.length > 0 && (

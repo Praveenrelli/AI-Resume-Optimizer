@@ -1,8 +1,7 @@
-import mongoose from "mongoose";
-import { Resume } from "../models/Resume.js";
 import { JobMatch } from "../models/JobMatch.js";
 import { isDbConnected } from "../config/db.js";
 import { fallbackStore } from "../config/fallbackStore.js";
+import { findResumeById } from "../utils/resumeStore.js";
 import { matchResumeWithJobDescription } from "../services/jobMatcher.service.js";
 
 export const matchJobDescription = async (req, res) => {
@@ -17,16 +16,7 @@ export const matchJobDescription = async (req, res) => {
       });
     }
 
-    let resume;
-    if (!isDbConnected()) {
-      resume = fallbackStore.getResumeById(resumeId);
-    } else {
-      if (!mongoose.Types.ObjectId.isValid(resumeId)) {
-        return res.status(404).json({ success: false, message: "Resume not found" });
-      }
-      resume = await Resume.findById(resumeId);
-    }
-
+    const resume = await findResumeById(resumeId);
     if (!resume) {
       return res.status(404).json({ success: false, message: "Resume not found" });
     }

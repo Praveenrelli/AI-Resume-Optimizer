@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import {
   Upload,
   FileText,
@@ -8,6 +9,9 @@ import {
   ArrowLeft,
   Plus,
   X,
+  Check,
+  Save,
+  Award,
 } from "lucide-react";
 import { useResume } from "../context/ResumeContext";
 import {
@@ -50,6 +54,8 @@ export const AiResumeOptimizer = () => {
     activeAtsScore,
     setActiveAtsScore,
     updateActiveResume,
+    saveResumeVersion,
+    recalculateScore,
   } = useResume();
 
   // Screen state: "input" or "results"
@@ -68,23 +74,31 @@ export const AiResumeOptimizer = () => {
 
   // Results states
   const [currentScore, setCurrentScore] = useState(activeResume?.latestAtsScore || 78);
+  const [baselineScore, setBaselineScore] = useState(activeResume?.latestAtsScore || 78);
   const [downloadFormat, setDownloadFormat] = useState("word"); // "word" or "pdf"
-  const [selectedTemplate, setSelectedTemplate] = useState("default");
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [appliedSuggestions, setAppliedSuggestions] = useState(new Set());
+  const [rejectedSuggestions, setRejectedSuggestions] = useState(new Set());
+  const [savingVersion, setSavingVersion] = useState("");
   const [modifiedResume, setModifiedResume] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [missingSkills, setMissingSkills] = useState([]);
   const [summaryEnhancements, setSummaryEnhancements] = useState([]);
 
   const fileInputRef = useRef(null);
+  const baseSummaryRef = useRef("");
 
   // Sync state when activeResume updates
   useEffect(() => {
     if (activeResume) {
+      baseSummaryRef.current = (activeResume.summary || "").trim();
       setModifiedResume(JSON.parse(JSON.stringify(activeResume)));
+      const origVer = activeResume.versions?.find((v) => v.versionType === "original");
       const score = activeResume.latestAtsScore || activeAtsScore?.overallScore || 78;
+      setBaselineScore(origVer?.atsScore ?? score);
       setCurrentScore(score);
+      setAppliedSuggestions(new Set());
+      setRejectedSuggestions(new Set());
       setScreen("results");
       fetchSuggestions(activeResume._id, jobDescription);
     }
@@ -95,9 +109,18 @@ export const AiResumeOptimizer = () => {
       const res = await getOptimizationSuggestionsApi(resumeId, jd);
       if (res.data.success) {
         const opt = res.data.optimizations || {};
-        setSuggestions(opt.suggestions || []);
+        const actionable = (opt.suggestions || []).filter(
+          (s) => s.targetBind !== "summary" && s.category !== "professional_summary"
+        );
+        const summaryList = opt.summarySuggestions?.length
+          ? opt.summarySuggestions
+          : opt.optimizedSummary
+          ? [opt.optimizedSummary]
+          : opt.generalTips || [];
+
+        setSuggestions(actionable);
         setMissingSkills(opt.missingSkills || []);
-        setSummaryEnhancements(opt.generalTips || []);
+        setSummaryEnhancements(summaryList);
       }
     } catch (err) {
       console.error("Failed to fetch suggestions:", err);
@@ -231,8 +254,16 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
     }
   };
 
+  const persistAndRecalculate = async (updatedResume) => {
+    await updateActiveResume(updatedResume);
+    const recalc = await recalculateScore(jobDescription, updatedResume);
+    if (recalc?.score?.overallScore !== undefined) {
+      setCurrentScore(recalc.score.overallScore);
+    }
+  };
+
   // Toggle Missing Skill
-  const handleToggleSkill = (skill) => {
+  const handleToggleSkill = async (skill) => {
     if (!modifiedResume) return;
 
     const isApplied = appliedSuggestions.has(skill);
@@ -244,11 +275,9 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
         updatedSkills.push(skill);
       }
       newApplied.add(skill);
-      setCurrentScore((prev) => Math.min(98, prev + 2));
     } else {
       updatedSkills = updatedSkills.filter((s) => s.toLowerCase() !== skill.toLowerCase());
       newApplied.delete(skill);
-      setCurrentScore((prev) => Math.max(70, prev - 2));
     }
 
     const updated = {
@@ -257,62 +286,87 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
     };
     setModifiedResume(updated);
     setAppliedSuggestions(newApplied);
-    updateActiveResume(updated);
+    await persistAndRecalculate(updated);
   };
 
-  // Toggle Experience Bullet
-  const handleToggleExperienceSuggestion = (sug) => {
+  // Toggle Experience or Project Suggestion dynamically
+  const handleToggleExperienceSuggestion = async (sug) => {
     if (!modifiedResume) return;
 
     const isApplied = appliedSuggestions.has(sug.id);
     const newApplied = new Set(appliedSuggestions);
+    const newRejected = new Set(rejectedSuggestions);
     const newResume = JSON.parse(JSON.stringify(modifiedResume));
+    const bind = sug.targetBind || "";
+    const isProject = bind.startsWith("project_") || sug.category === "projects";
+    const targetList = isProject ? newResume.projects : newResume.experiences;
+    const matchIdx = bind.match(/^(?:experience|project)_(\d+)/);
+    const itemIndex = matchIdx ? parseInt(matchIdx[1], 10) : 0;
 
-    const expIndex = 0;
-    if (newResume.experiences?.[expIndex]) {
-      const bullets = newResume.experiences[expIndex].bullets || [];
+    if (targetList?.[itemIndex]) {
+      const bullets = targetList[itemIndex].bullets || [];
 
       if (!isApplied) {
-        const originalIndex = bullets.findIndex((b) => b.trim() === sug.original?.trim());
+        const originalIndex = sug.original
+          ? bullets.findIndex((b) => b.trim() === sug.original.trim())
+          : -1;
         if (originalIndex !== -1) {
           bullets[originalIndex] = sug.enhanced;
-        } else {
+        } else if (!bullets.some((b) => b.trim() === sug.enhanced?.trim())) {
           bullets.push(sug.enhanced);
         }
         newApplied.add(sug.id);
-        setCurrentScore((prev) => Math.min(98, prev + 3));
+        newRejected.delete(sug.id);
       } else {
         const enhancedIndex = bullets.findIndex((b) => b.trim() === sug.enhanced?.trim());
-        if (enhancedIndex !== -1 && sug.original) {
-          bullets[enhancedIndex] = sug.original;
+        if (enhancedIndex !== -1) {
+          if (sug.original) {
+            bullets[enhancedIndex] = sug.original;
+          } else {
+            bullets.splice(enhancedIndex, 1);
+          }
         }
         newApplied.delete(sug.id);
-        setCurrentScore((prev) => Math.max(70, prev - 3));
       }
 
-      newResume.experiences[expIndex].bullets = bullets;
+      targetList[itemIndex].bullets = bullets;
       setModifiedResume(newResume);
       setAppliedSuggestions(newApplied);
-      updateActiveResume(newResume);
+      setRejectedSuggestions(newRejected);
+      await persistAndRecalculate(newResume);
     }
   };
 
-  // Apply Summary Suggestion
-  const handleApplySummary = (enhancedText) => {
+  const handleRejectSuggestion = (sugId) => {
+    const next = new Set(rejectedSuggestions);
+    next.add(sugId);
+    setRejectedSuggestions(next);
+  };
+
+  const displayedSummarySuggestions =
+    summaryEnhancements.length > 0
+      ? summaryEnhancements
+      : [
+          "Proven track record of building scalable, user-friendly applications, improving code quality, and collaborating effectively across engineering teams.",
+        ];
+
+  // Toggle individual Summary Suggestion dynamically
+  const handleApplySummary = async (enhancedText, idx) => {
     if (!modifiedResume || !enhancedText) return;
 
+    const key = `summary_sug_${idx}`;
     const newApplied = new Set(appliedSuggestions);
-    const isApplied = newApplied.has("summary_opt");
+    const isApplied = newApplied.has(key);
 
-    let newSummary = enhancedText;
     if (!isApplied) {
-      newApplied.add("summary_opt");
-      setCurrentScore((prev) => Math.min(98, prev + 3));
+      newApplied.add(key);
     } else {
-      newSummary = activeResume?.summary || enhancedText;
-      newApplied.delete("summary_opt");
-      setCurrentScore((prev) => Math.max(70, prev - 3));
+      newApplied.delete(key);
     }
+
+    const baseSummary = baseSummaryRef.current;
+    const appliedTips = displayedSummarySuggestions.filter((_, i) => newApplied.has(`summary_sug_${i}`));
+    const newSummary = [baseSummary, ...appliedTips].filter(Boolean).join(" ").trim();
 
     const updated = {
       ...modifiedResume,
@@ -320,7 +374,14 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
     };
     setModifiedResume(updated);
     setAppliedSuggestions(newApplied);
-    updateActiveResume(updated);
+    await persistAndRecalculate(updated);
+  };
+
+  const handleSaveVersion = async (versionType) => {
+    if (!modifiedResume) return;
+    setSavingVersion(versionType);
+    await saveResumeVersion(versionType, modifiedResume, "", jobDescription);
+    setTimeout(() => setSavingVersion(""), 1800);
   };
 
   // Handle Download (Word or PDF)
@@ -544,8 +605,12 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
     technicalSkills = [],
     softSkills = [],
     experiences = [],
+    projects = [],
     education = [],
+    certifications = [],
+    languages = [],
   } = candidate;
+  const hasSummaryApplied = Array.from(appliedSuggestions).some((k) => k.startsWith("summary_sug_"));
 
   return (
     <div className="h-full flex flex-col p-6 max-w-[1800px] mx-auto w-full">
@@ -583,11 +648,46 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* OVERALL MATCH SCORE */}
-          <div className="text-xs font-extrabold text-[#16A34A] dark:text-emerald-400 uppercase tracking-wider">
-            OVERALL MATCH SCORE: <span className="text-base">{currentScore}%</span>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* OVERALL MATCH SCORE + DIFF */}
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#16A34A] dark:text-emerald-400 uppercase tracking-wider">
+            <span>ATS SCORE:</span>
+            <span className="text-base">{currentScore}%</span>
+            {currentScore !== baselineScore && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800">
+                {baselineScore}% &rarr; {currentScore}% ({currentScore > baselineScore ? `+${currentScore - baselineScore}` : currentScore - baselineScore} pts)
+              </span>
+            )}
           </div>
+
+          <Link
+            to="/ats-checker"
+            className="px-3 py-1.5 text-xs font-semibold text-[#172554] dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-[#F5F8FF] border border-[#E2E8F0] dark:border-slate-700 rounded-lg flex items-center gap-1.5 transition-colors"
+            title="View Full 12-Category ATS Audit"
+          >
+            <Award className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>ATS Audit</span>
+          </Link>
+
+          <button
+            onClick={() => handleSaveVersion("optimized")}
+            disabled={Boolean(savingVersion)}
+            className="px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-300 bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Save as Optimized Version (keeps Original intact)"
+          >
+            {savingVersion === "optimized" ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Save className="w-3.5 h-3.5" />}
+            <span>{savingVersion === "optimized" ? "Saved!" : "Save Optimized"}</span>
+          </button>
+
+          <button
+            onClick={() => handleSaveVersion("final")}
+            disabled={Boolean(savingVersion)}
+            className="px-3 py-1.5 text-xs font-semibold text-[#0F766E] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Save as Final Approved Version"
+          >
+            {savingVersion === "final" ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+            <span>{savingVersion === "final" ? "Final Saved!" : "Save Final"}</span>
+          </button>
 
           {/* Format Dropdown (Word / PDF) */}
           <select
@@ -616,16 +716,6 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
           >
             <Eye className="w-4 h-4" />
           </button>
-
-          {/* Template Dropdown */}
-          <select
-            value={selectedTemplate}
-            onChange={(e) => setSelectedTemplate(e.target.value)}
-            className="text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5 bg-white dark:bg-slate-800 text-[#172554] dark:text-slate-200 outline-none cursor-pointer"
-          >
-            <option value="default">Default ⌵</option>
-            <option value="modern">Modern Clean ⌵</option>
-          </select>
 
           {/* Back Button */}
           <button
@@ -696,7 +786,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
                   Professional Summary
                 </h2>
-                <p className={`text-[11px] leading-relaxed transition-all ${appliedSuggestions.has("summary_opt") ? "bg-[#dcfce7] p-2 rounded border border-green-200 font-medium text-green-950" : "text-slate-700"}`}>
+                <p className={`text-[11px] leading-relaxed transition-all ${hasSummaryApplied ? "bg-[#dcfce7] p-2 rounded border border-green-200 font-medium text-green-950" : "text-slate-700"}`}>
                   {summary}
                 </p>
               </div>
@@ -706,7 +796,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
             {softSkills.length > 0 && (
               <div className="mb-5">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
-                  Key Competencies
+                  Key Competencies &amp; Strengths
                 </h2>
                 <div className="text-[11px] text-slate-700">
                   {softSkills.join(" • ")}
@@ -714,11 +804,11 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               </div>
             )}
 
-            {/* WORK EXPERIENCE */}
+            {/* WORK EXPERIENCE & INTERNSHIPS */}
             {experiences.length > 0 && (
               <div className="mb-5">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
-                  Work Experience
+                  Work Experience &amp; Internships
                 </h2>
 
                 <div className="space-y-4">
@@ -737,9 +827,11 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                             {[exp.startDate, exp.current ? "Present" : exp.endDate].filter(Boolean).join(" – ")}
                           </span>
                         </div>
-                        <div className="text-[10px] font-semibold text-slate-600">
-                          {exp.companyName} {exp.location && `— ${exp.location}`}
-                        </div>
+                        {(exp.companyName || exp.location) && (
+                          <div className="text-[10px] font-semibold text-slate-600">
+                            {exp.companyName} {exp.location && `— ${exp.location}`}
+                          </div>
+                        )}
 
                         {bullets.length > 0 && (
                           <ul className="list-disc list-outside pl-4 space-y-1.5 text-[10.5px] text-slate-700 mt-1">
@@ -770,6 +862,59 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
               </div>
             )}
 
+            {/* PROJECTS */}
+            {projects.length > 0 && (
+              <div className="mb-5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
+                  Projects
+                </h2>
+
+                <div className="space-y-3.5">
+                  {projects.map((proj, idx) => {
+                    const bullets = proj.bullets?.length
+                      ? proj.bullets
+                      : proj.details
+                      ? [proj.details]
+                      : [];
+
+                    return (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex justify-between items-baseline text-[11px]">
+                          <strong className="text-slate-900 font-bold">{proj.projectName || "Project"}</strong>
+                          {(proj.startDate || proj.endDate) && (
+                            <span className="text-[10px] text-slate-500 italic">
+                              {[proj.startDate, proj.endDate].filter(Boolean).join(" – ")}
+                            </span>
+                          )}
+                        </div>
+                        {bullets.length > 0 && (
+                          <ul className="list-disc list-outside pl-4 space-y-1 text-[10.5px] text-slate-700 mt-1">
+                            {bullets.map((b, bIdx) => {
+                              const isEnhanced = suggestions.some(
+                                (s) => s.enhanced?.trim() === b.trim() && appliedSuggestions.has(s.id)
+                              );
+                              return (
+                                <li
+                                  key={bIdx}
+                                  className={`leading-snug transition-all ${
+                                    isEnhanced
+                                      ? "bg-[#dcfce7] text-green-950 font-medium p-1 rounded border border-green-200"
+                                      : ""
+                                  }`}
+                                >
+                                  {b}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* EDUCATION */}
             {education.length > 0 && (
               <div className="mb-5">
@@ -778,18 +923,53 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 </h2>
                 <div className="space-y-2">
                   {education.map((edu, idx) => (
-                    <div key={idx} className="flex justify-between items-baseline text-[11px]">
+                    <div key={idx} className="flex justify-between items-baseline text-[11px] gap-2">
                       <div>
                         <strong className="text-slate-900">
-                          {[edu.degree, edu.fieldOfStudy].filter(Boolean).join(" in ")}
+                          {[edu.degree, edu.fieldOfStudy].filter(Boolean).join(" in ") || edu.school || edu.institution}
                         </strong>
-                        <div className="text-[10px] text-slate-600">{edu.institution || edu.school}</div>
+                        {(edu.school || edu.institution) && (edu.degree || edu.fieldOfStudy) && (
+                          <div className="text-[10px] text-slate-600">{edu.school || edu.institution}</div>
+                        )}
+                        {edu.grade && (
+                          <div className="text-[10px] text-slate-500">{edu.grade}</div>
+                        )}
                       </div>
-                      <span className="text-[10px] text-slate-500 italic">
+                      <span className="text-[10px] text-slate-500 italic shrink-0">
                         {[edu.startDate, edu.graduationDate || edu.endDate].filter(Boolean).join(" – ")}
                       </span>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* CERTIFICATIONS */}
+            {certifications.length > 0 && (
+              <div className="mb-5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
+                  Certifications
+                </h2>
+                <ul className="list-disc list-outside pl-4 space-y-1 text-[10.5px] text-slate-700">
+                  {certifications.map((cert, idx) => (
+                    <li key={idx}>
+                      <span className="font-semibold text-slate-800">{cert.certificationName}</span>
+                      {cert.issuingOrganization && ` — ${cert.issuingOrganization}`}
+                      {cert.issueDate && ` (${cert.issueDate})`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* LANGUAGES */}
+            {languages.length > 0 && (
+              <div className="mb-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5 mb-2">
+                  Languages
+                </h2>
+                <div className="text-[11px] text-slate-700">
+                  {languages.join(" • ")}
                 </div>
               </div>
             )}
@@ -804,30 +984,36 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 Summary Suggestions
               </h3>
               <p className="text-xs text-[#64748B] dark:text-slate-400">
-                Suggestions related to your summary section.
+                Suggestions related to your summary section. Click + Add on any item to include it dynamically.
               </p>
 
               <div className="flex flex-col gap-3 pt-1">
-                {(summaryEnhancements.length > 0 ? summaryEnhancements : [
-                  `${summary} Proven track record of architecting scalable web applications, optimizing performance, and accelerating delivery cycles.`
-                ]).map((tip, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F8FF]/50 dark:bg-slate-900/60 shadow-xs text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-                  >
-                    <p className="flex-1">{tip}</p>
-                    <button
-                      onClick={() => handleApplySummary(tip)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-all cursor-pointer ${
-                        appliedSuggestions.has("summary_opt")
-                          ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900 hover:bg-red-100"
-                          : "bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                {displayedSummarySuggestions.map((tip, idx) => {
+                  const key = `summary_sug_${idx}`;
+                  const isTipApplied = appliedSuggestions.has(key);
+                  return (
+                    <div
+                      key={key}
+                      className={`p-4 rounded-xl border shadow-xs text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all ${
+                        isTipApplied
+                          ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20"
+                          : "border-[#E2E8F0] dark:border-slate-700 bg-[#F5F8FF]/50 dark:bg-slate-900/60"
                       }`}
                     >
-                      {appliedSuggestions.has("summary_opt") ? "Remove" : "+ Add"}
-                    </button>
-                  </div>
-                ))}
+                      <p className="flex-1">{tip}</p>
+                      <button
+                        onClick={() => handleApplySummary(tip, idx)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-all cursor-pointer ${
+                          isTipApplied
+                            ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900 hover:bg-red-100"
+                            : "bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                        }`}
+                      >
+                        {isTipApplied ? "Remove" : "+ Add"}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -870,7 +1056,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-[#172554] dark:text-white text-sm flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                    Experience Suggestions
+                    Experience &amp; Project Suggestions
                   </h3>
                   <span className="text-[11px] text-[#64748B] dark:text-slate-400">
                     {suggestions.length} Improvements Available
@@ -878,7 +1064,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  {suggestions.map((sug) => {
+                  {suggestions.filter((sug) => !rejectedSuggestions.has(sug.id)).map((sug) => {
                     const isApplied = appliedSuggestions.has(sug.id);
 
                     return (
@@ -899,6 +1085,12 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                           </span>
                         </div>
 
+                        {sug.reason && (
+                          <div className="text-[11px] text-[#64748B] dark:text-slate-400">
+                            <span className="font-semibold text-[#172554] dark:text-slate-300">Why it matters:</span> {sug.reason}
+                          </div>
+                        )}
+
                         {sug.original && (
                           <div className="text-xs text-slate-400 line-through">
                             {sug.original}
@@ -909,7 +1101,15 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                           {sug.enhanced}
                         </div>
 
-                        <div className="flex justify-end pt-1">
+                        <div className="flex justify-end gap-2 pt-1">
+                          {!isApplied && (
+                            <button
+                              onClick={() => handleRejectSuggestion(sug.id)}
+                              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
                           <button
                             onClick={() => handleToggleExperienceSuggestion(sug)}
                             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
@@ -918,7 +1118,7 @@ University of Texas at Austin | Graduated May 2018 | GPA: 3.8 / 4.0`;
                                 : "bg-[#E8F0FF] dark:bg-blue-950/60 hover:bg-blue-100 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                             }`}
                           >
-                            {isApplied ? "Remove" : "+ Add to Experience"}
+                            {isApplied ? "Remove" : sug.category === "projects" ? "+ Add to Project" : "+ Add to Experience"}
                           </button>
                         </div>
                       </div>

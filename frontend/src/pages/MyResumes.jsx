@@ -9,14 +9,21 @@ import {
   PenTool,
   Download,
   Upload,
+  Edit3,
+  History,
+  X,
+  Check,
 } from "lucide-react";
 import { useResume } from "../context/ResumeContext";
-import { deleteResumeApi, getExportDocxUrl } from "../services/api";
+import { deleteResumeApi, updateResumeApi, getExportDocxUrl } from "../services/api";
 import { downloadResumePdf } from "../utils/exportResume";
 
 export const MyResumes = ({ onOpenUpload }) => {
   const { resumes, activeResume, selectResume, fetchResumes } = useResume();
   const [searchTerm, setSearchTerm] = useState("");
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [versionModalResume, setVersionModalResume] = useState(null);
   const navigate = useNavigate();
 
   const filteredResumes = resumes.filter((r) => {
@@ -36,6 +43,27 @@ export const MyResumes = ({ onOpenUpload }) => {
       await deleteResumeApi(id);
       await fetchResumes();
     }
+  };
+
+  const handleRenameSubmit = async (e, id) => {
+    e.stopPropagation();
+    if (!renameValue.trim()) {
+      setRenamingId(null);
+      return;
+    }
+    await updateResumeApi(id, { title: renameValue.trim() });
+    setRenamingId(null);
+    await fetchResumes();
+  };
+
+  const handleRestoreVersion = async (resume, version) => {
+    await selectResume(resume._id);
+    if (version?.data) {
+      await updateResumeApi(resume._id, version.data);
+      await fetchResumes();
+      await selectResume(resume._id);
+    }
+    setVersionModalResume(null);
   };
 
   return (
@@ -104,11 +132,44 @@ export const MyResumes = ({ onOpenUpload }) => {
                         {r.fileType || "doc"}
                       </div>
                       <div>
-                        <h3 className="font-bold text-[#172554] dark:text-white text-sm truncate max-w-[170px]">
-                          {r.personalInfo?.fullName || r.title}
-                        </h3>
+                        {renamingId === r._id ? (
+                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              className="text-xs px-2 py-0.5 border border-[#2563EB] rounded bg-white dark:bg-slate-800 text-[#172554] dark:text-white w-36 focus:outline-none"
+                              autoFocus
+                            />
+                            <button
+                              onClick={(e) => handleRenameSubmit(e, r._id)}
+                              className="p-1 text-[#16A34A] hover:bg-emerald-50 rounded"
+                              title="Save Name"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            <h3 className="font-bold text-[#172554] dark:text-white text-sm truncate max-w-[155px]">
+                              {r.title || r.personalInfo?.fullName}
+                            </h3>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenamingId(r._id);
+                                setRenameValue(r.title || r.personalInfo?.fullName || "");
+                              }}
+                              title="Rename Resume"
+                              className="p-0.5 text-slate-400 hover:text-[#2563EB] rounded"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
                         <p className="text-[11px] text-[#64748B] dark:text-slate-400">
                           {new Date(r.updatedAt).toLocaleDateString()}
+                          {r.versions?.length > 0 && ` • ${r.versions.length} version(s)`}
                         </p>
                       </div>
                     </div>
@@ -207,6 +268,18 @@ export const MyResumes = ({ onOpenUpload }) => {
                     >
                       <Download className="w-4 h-4" />
                     </a>
+                    {r.versions?.length > 0 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setVersionModalResume(r);
+                        }}
+                        title="Compare & Manage Saved Versions"
+                        className="p-1.5 text-slate-400 hover:text-[#2563EB] hover:bg-[#E8F0FF] dark:hover:bg-slate-800 rounded-lg transition-colors"
+                      >
+                        <History className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -220,6 +293,87 @@ export const MyResumes = ({ onOpenUpload }) => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Version History & Comparison Modal */}
+      {versionModalResume && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl max-w-3xl w-full shadow-2xl border border-[#E2E8F0] dark:border-[#1F2937] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] dark:border-[#1F2937] flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-[#172554] dark:text-white text-base">
+                  Saved Resume Versions — {versionModalResume.title}
+                </h3>
+                <p className="text-xs text-[#64748B] dark:text-slate-400">
+                  Original, Optimized, and Final Approved snapshots preserved separately.
+                </p>
+              </div>
+              <button
+                onClick={() => setVersionModalResume(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 max-h-[70vh] overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(versionModalResume.versions || []).map((ver, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F8FF]/50 dark:bg-slate-900/60 space-y-2.5 flex flex-col justify-between"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-blue-400">
+                        {ver.label || ver.versionType}
+                      </span>
+                      {ver.atsScore !== null && ver.atsScore !== undefined && (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          ATS: {ver.atsScore}%
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                      Saved: {new Date(ver.createdAt).toLocaleString()}
+                    </p>
+                    <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1 pt-1">
+                      <div>
+                        <strong>Skills:</strong> {ver.data?.technicalSkills?.length || 0}
+                      </div>
+                      <div>
+                        <strong>Experience / Internships:</strong> {ver.data?.experiences?.length || 0}
+                      </div>
+                      <div>
+                        <strong>Projects:</strong> {ver.data?.projects?.length || 0}
+                      </div>
+                      {ver.data?.summary && (
+                        <p className="text-[11px] text-[#64748B] dark:text-slate-400 line-clamp-3 pt-1">
+                          {ver.data.summary}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                    <button
+                      onClick={() => downloadResumePdf({ ...versionModalResume, ...(ver.data || {}) })}
+                      className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline flex items-center gap-1"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download PDF</span>
+                    </button>
+                    <button
+                      onClick={() => handleRestoreVersion(versionModalResume, ver)}
+                      className="px-3 py-1 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg"
+                    >
+                      Load Version
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

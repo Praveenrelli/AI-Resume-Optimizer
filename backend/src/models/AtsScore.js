@@ -28,6 +28,8 @@ const atsScoreSchema = new mongoose.Schema(
       technicalSkills: categoryScoreSchema,
       workExperience: categoryScoreSchema,
       education: categoryScoreSchema,
+      projects: categoryScoreSchema,
+      certifications: categoryScoreSchema,
       keywords: categoryScoreSchema,
       formatting: categoryScoreSchema,
       achievements: categoryScoreSchema,
@@ -37,6 +39,11 @@ const atsScoreSchema = new mongoose.Schema(
     strengths: [{ type: String }],
     weaknesses: [{ type: String }],
     missingInformation: [{ type: String }],
+    matchingSkills: [{ type: String }],
+    missingSkills: [{ type: String }],
+    matchingKeywords: [{ type: String }],
+    missingKeywords: [{ type: String }],
+    disclaimer: { type: String, default: "" },
     recommendations: [
       {
         section: { type: String },

@@ -42,7 +42,6 @@ export const CategoryBreakdown = ({ categories = {} }) => {
       {Object.entries(categories).map(([key, cat]) => {
         if (!cat) return null;
         const status = getStatusBadge(cat.score);
-        const Icon = status.icon;
         const isExpanded = expandedKey === key;
 
         return (

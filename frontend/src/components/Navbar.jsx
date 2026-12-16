@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Upload, FileText, Download, RotateCw, ChevronDown, Check, Loader2, Eye } from "lucide-react";
+import { Upload, FileText, Download, RotateCw, ChevronDown, Loader2, Eye } from "lucide-react";
 import { useResume } from "../context/ResumeContext";
 import { getExportDocxUrl } from "../services/api";
 import { downloadResumePdf } from "../utils/exportResume";
@@ -8,7 +7,6 @@ import { ResumePreviewModal } from "./ResumePreviewModal";
 
 export const Navbar = ({ onOpenUpload }) => {
   const { resumes, activeResume, selectResume, recalculateScore, loading } = useResume();
-  const navigate = useNavigate();
   const [exportOpen, setExportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);

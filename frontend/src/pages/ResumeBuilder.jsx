@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   Save,
-  RotateCw,
   Download,
   Plus,
   Trash2,
@@ -18,156 +17,26 @@ import {
 } from "lucide-react";
 import { useResume } from "../context/ResumeContext";
 import { ResumePreview } from "../components/ResumePreview";
-import { getExportDocxUrl, getExportPdfUrl, updateResumeApi, exportPdfApi } from "../services/api";
+import { getExportDocxUrl, updateResumeApi } from "../services/api";
+import { generateResumeHtml, downloadResumePdf } from "../utils/exportResume";
 import { buildResumePdfHtml } from "../utils/resumePdfHtmlBuilder";
 
-// Helper to convert structured resume object into clean semantic HTML
-export const generateResumeHtml = (resume) => {
-  if (!resume) return "";
-  const {
-    personalInfo = {},
-    headline = "",
-    summary = "",
-    technicalSkills = [],
-    softSkills = [],
-    experiences = [],
-    education = [],
-    projects = [],
-    certifications = [],
-    languages = [],
-  } = resume;
-
-  const contactLine = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location || personalInfo.city,
-    personalInfo.linkedin,
-    personalInfo.github,
-    personalInfo.portfolio,
-  ].filter(Boolean).join(" | ");
-
-  return `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #333333; line-height: 1.4;">
-      <div style="text-align: center; border-bottom: 2px solid #000000; padding-bottom: 12px; margin-bottom: 16px;">
-        <h1 style="margin: 0; font-size: 24pt; font-weight: bold; color: #000000; letter-spacing: 0.5px;">
-          ${(personalInfo.fullName || "Candidate Name").toUpperCase()}
-        </h1>
-        ${headline ? `<div style="font-size: 11pt; color: #555555; margin-top: 4px; font-weight: 500;">${headline}</div>` : ""}
-        ${contactLine ? `<div style="font-size: 9.5pt; color: #444444; margin-top: 6px;">${contactLine}</div>` : ""}
-      </div>
-
-      ${summary ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 6px; text-transform: uppercase;">
-            Professional Summary
-          </h2>
-          <p style="font-size: 10pt; line-height: 1.4; margin: 0; color: #333333;">${summary}</p>
-        </div>
-      ` : ""}
-
-      ${(technicalSkills.length > 0 || softSkills.length > 0) ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 6px; text-transform: uppercase;">
-            Skills & Competencies
-          </h2>
-          ${technicalSkills.length > 0 ? `
-            <div style="font-size: 10pt; margin-bottom: 4px;">
-              <strong>Technical:</strong> ${technicalSkills.join(" • ")}
-            </div>
-          ` : ""}
-          ${softSkills.length > 0 ? `
-            <div style="font-size: 10pt;">
-              <strong>Soft Skills:</strong> ${softSkills.join(" • ")}
-            </div>
-          ` : ""}
-        </div>
-      ` : ""}
-
-      ${experiences.length > 0 ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 8px; text-transform: uppercase;">
-            Work Experience
-          </h2>
-          ${experiences.map((exp) => {
-            const dates = [exp.startDate, exp.current ? "Present" : exp.endDate].filter(Boolean).join(" - ");
-            const bullets = exp.bullets?.length ? exp.bullets : (exp.keyResponsibilities ? [exp.keyResponsibilities] : []);
-            return `
-              <div style="margin-bottom: 12px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                  <strong style="font-size: 10.5pt; color: #000000;">${exp.jobTitle || "Role"}</strong>
-                  <span style="font-size: 9.5pt; color: #555555; font-style: italic;">${dates}</span>
-                </div>
-                <div style="font-size: 10pt; font-weight: 600; color: #4f46e5; margin-bottom: 4px;">
-                  ${exp.companyName || "Company"} ${exp.location ? `<span style="font-weight: normal; color: #666666;">— ${exp.location}</span>` : ""}
-                </div>
-                <ul style="margin: 4px 0 0 0; padding-left: 20px; font-size: 10pt; line-height: 1.4;">
-                  ${bullets.map((b) => `<li style="margin-bottom: 3px;">${b}</li>`).join("")}
-                </ul>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      ` : ""}
-
-      ${projects.length > 0 ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 8px; text-transform: uppercase;">
-            Projects
-          </h2>
-          ${projects.map((proj) => {
-            const bullets = proj.bullets?.length ? proj.bullets : (proj.details ? [proj.details] : []);
-            return `
-              <div style="margin-bottom: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                  <strong style="font-size: 10.5pt; color: #000000;">${proj.projectName || "Project"}</strong>
-                  ${proj.startDate ? `<span style="font-size: 9.5pt; color: #555555; font-style: italic;">${[proj.startDate, proj.endDate].filter(Boolean).join(" - ")}</span>` : ""}
-                </div>
-                ${proj.skills?.length ? `<div style="font-size: 9.5pt; color: #555555; font-style: italic; margin-bottom: 3px;">Technologies: ${proj.skills.join(", ")}</div>` : ""}
-                <ul style="margin: 4px 0 0 0; padding-left: 20px; font-size: 10pt; line-height: 1.4;">
-                  ${bullets.map((b) => `<li style="margin-bottom: 3px;">${b}</li>`).join("")}
-                </ul>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      ` : ""}
-
-      ${education.length > 0 ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 8px; text-transform: uppercase;">
-            Education
-          </h2>
-          ${education.map((edu) => `
-            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 10pt;">
-              <div>
-                <strong>${[edu.degree, edu.fieldOfStudy].filter(Boolean).join(" in ")}</strong> — ${edu.school || "University"}
-              </div>
-              <span style="font-size: 9.5pt; color: #555555;">${[edu.startDate, edu.endDate].filter(Boolean).join(" - ")}</span>
-            </div>
-          `).join("")}
-        </div>
-      ` : ""}
-
-      ${certifications.length > 0 ? `
-        <div style="margin-bottom: 16px;">
-          <h2 style="font-size: 11pt; font-weight: bold; color: #000000; border-bottom: 1px solid #000000; padding-bottom: 2px; margin-bottom: 6px; text-transform: uppercase;">
-            Certifications
-          </h2>
-          <ul style="margin: 4px 0 0 0; padding-left: 20px; font-size: 10pt;">
-            ${certifications.map((cert) => {
-              const name = cert.certificationName || cert.name || "Certification";
-              const issuer = cert.issuingOrganization || cert.issuer;
-              return `<li style="margin-bottom: 3px;"><strong>${name}</strong>${issuer ? ` — ${issuer}` : ""}</li>`;
-            }).join("")}
-          </ul>
-        </div>
-      ` : ""}
-    </div>
-  `;
+const EMPTY_RESUME = {
+  title: "New Custom Resume",
+  personalInfo: { fullName: "", email: "", phone: "", location: "", linkedin: "", github: "" },
+  headline: "",
+  summary: "",
+  technicalSkills: [],
+  softSkills: [],
+  experiences: [],
+  projects: [],
+  education: [],
+  certifications: [],
+  languages: [],
 };
 
 export const ResumeBuilder = () => {
-  const { activeResume, setActiveResume, recalculateScore } = useResume();
+  const { activeResume, setActiveResume, createNewResume, recalculateScore } = useResume();
   const [formData, setFormData] = useState(activeResume || null);
   const [newSkill, setNewSkill] = useState("");
   const [saving, setSaving] = useState(false);
@@ -186,8 +55,17 @@ export const ResumeBuilder = () => {
     return (
       <div className="p-12 text-center text-slate-400">
         <FileText className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-        <h3 className="font-semibold text-slate-700 text-base">No Resume Selected</h3>
-        <p className="text-xs text-slate-400 mt-1">Select or upload a resume to edit in the builder.</p>
+        <h3 className="font-semibold text-slate-700 dark:text-white text-base">No Resume Selected</h3>
+        <p className="text-xs text-slate-400 mt-1 mb-4">
+          Select an existing resume or create a new resume from scratch.
+        </p>
+        <button
+          onClick={() => setFormData(JSON.parse(JSON.stringify(EMPTY_RESUME)))}
+          className="px-4 py-2 text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Create Resume from Scratch</span>
+        </button>
       </div>
     );
   }
@@ -254,15 +132,25 @@ export const ResumeBuilder = () => {
     });
   };
 
-  // Save changes to backend
+  // Save changes (or create a new resume if built from scratch) & recalculate ATS score
   const handleSave = async () => {
     setSaving(true);
     try {
-      const res = await updateResumeApi(formData._id, formData);
-      if (res.data.success) {
-        setActiveResume(res.data.resume);
-        setSavedSuccess(true);
-        setTimeout(() => setSavedSuccess(false), 2500);
+      if (!formData._id) {
+        const created = await createNewResume(formData);
+        if (created?.resume) {
+          setFormData(JSON.parse(JSON.stringify(created.resume)));
+          setSavedSuccess(true);
+          setTimeout(() => setSavedSuccess(false), 2500);
+        }
+      } else {
+        const res = await updateResumeApi(formData._id, formData);
+        if (res.data.success) {
+          setActiveResume(res.data.resume);
+          await recalculateScore("", res.data.resume);
+          setSavedSuccess(true);
+          setTimeout(() => setSavedSuccess(false), 2500);
+        }
       }
     } catch (err) {
       console.error("Save error:", err);
@@ -271,35 +159,10 @@ export const ResumeBuilder = () => {
     }
   };
 
-  // Direct Server-Side High-Fidelity PDF Download (Matching Commit 0a851a5 / 171ebdf24)
   const handleDownloadPdf = async () => {
-    try {
-      setDownloadingPdf(true);
-      const cleanHtml = generateResumeHtml(formData);
-      const fullHtml = buildResumePdfHtml(cleanHtml);
-      const fileName = `${(formData.personalInfo?.fullName || "Resume").replace(/\s+/g, "_")}_Optimized.pdf`;
-      const response = await exportPdfApi(fullHtml, fileName);
-
-      const blob = new Blob([response.data], { type: "application/pdf" });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", fileName);
-      document.body.appendChild(link);
-      link.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(link);
-    } catch (err) {
-      console.error("PDF download error:", err);
-      // Fallback: If direct endpoint is available, trigger it, else use browser print
-      if (formData?._id) {
-        window.open(getExportPdfUrl(formData._id), "_blank");
-      } else {
-        window.print();
-      }
-    } finally {
-      setDownloadingPdf(false);
-    }
+    setDownloadingPdf(true);
+    await downloadResumePdf(formData);
+    setDownloadingPdf(false);
   };
 
   const previewFullHtml = buildResumePdfHtml(generateResumeHtml(formData));
@@ -322,6 +185,14 @@ export const ResumeBuilder = () => {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
+            onClick={() => setFormData(JSON.parse(JSON.stringify(EMPTY_RESUME)))}
+            className="px-3.5 py-2 text-xs font-semibold text-[#172554] dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-[#F5F8FF] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Resume</span>
+          </button>
+
+          <button
             onClick={() => setShowPreviewModal(true)}
             className="px-3.5 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-300 bg-[#E8F0FF] hover:bg-blue-100 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-900 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 active:scale-[0.98]"
           >
@@ -342,14 +213,16 @@ export const ResumeBuilder = () => {
             <span>{downloadingPdf ? "Generating..." : "Download PDF"}</span>
           </button>
 
-          <a
-            href={getExportDocxUrl(formData._id)}
-            download
-            className="px-3.5 py-2 text-xs font-semibold text-[#172554] dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-[#F5F8FF] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Word</span>
-          </a>
+          {formData._id && (
+            <a
+              href={getExportDocxUrl(formData._id)}
+              download
+              className="px-3.5 py-2 text-xs font-semibold text-[#172554] dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-[#F5F8FF] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Word</span>
+            </a>
+          )}
 
           <button
             onClick={handleSave}

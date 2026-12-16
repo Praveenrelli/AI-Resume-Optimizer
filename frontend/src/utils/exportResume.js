@@ -1,4 +1,5 @@
 import { exportPdfApi, getExportPdfUrl } from "../services/api";
+import { buildResumePdfHtml } from "./resumePdfHtmlBuilder";
 
 export const generateResumeHtml = (resume) => {
   if (!resume) return "";
@@ -157,35 +158,7 @@ export const generateResumeHtml = (resume) => {
   `;
 };
 
-export const buildResumePdfHtml = (innerHtml) => `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    @page {
-      size: A4;
-      margin: 15mm 15mm 15mm 15mm;
-    }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      color: #172554;
-      background: #ffffff;
-      margin: 0;
-      padding: 0;
-      line-height: 1.45;
-      font-size: 10pt;
-    }
-    * {
-      box-sizing: border-box;
-    }
-  </style>
-</head>
-<body>
-  ${innerHtml}
-</body>
-</html>
-`;
+export { buildResumePdfHtml };
 
 export async function downloadResumePdf(resume) {
   if (!resume) return;

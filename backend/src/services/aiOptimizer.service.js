@@ -1,4 +1,5 @@
-import { getAIClient, parseAIJsonResponse } from "../config/ai.js";
+import { callAIJson } from "../config/ai.js";
+import { COMMON_TECH_SKILLS, hasToken, hasCandidateSkill } from "../utils/skillMatcher.js";
 
 const optimizerSystemPrompt = `You are a Senior Technical Recruiter, ATS Optimization Specialist, and Executive Resume Coach.
 Your goal is to optimize the candidate's resume for maximum ATS readability, keyword density, and impact while strictly maintaining 100% factual truth.
@@ -21,16 +22,21 @@ OUTPUT FORMAT: Return ONLY valid JSON matching this schema:
 {
   "optimizedHeadline": "Senior Full Stack Cloud Engineer",
   "optimizedSummary": "Results-driven Full Stack Engineer with 7+ years of experience...",
+  "summarySuggestions": [
+    "Highlight hands-on experience building responsive web applications and RESTful APIs.",
+    "Include core technologies and measurable outcomes tailored to the target role."
+  ],
   "missingSkills": ["Docker", "Kubernetes", "GraphQL", "PostgreSQL"],
   "suggestions": [
     {
       "id": "sug_1",
-      "category": "professional_summary",
-      "targetBind": "summary",
+      "category": "experience",
+      "section": "Work Experience",
+      "targetBind": "experience_0_bullet_0",
       "action": "replace",
       "original": "Software developer with experience in React and Node.",
-      "enhanced": "Senior Full Stack Engineer with 5+ years of experience designing scalable microservices with React, Node.js, and AWS, driving 40% performance improvements.",
-      "reason": "Replaces vague introductory phrasing with concrete years of experience, core cloud tech, and measurable business impact.",
+      "enhanced": "Engineered scalable microservices with React, Node.js, and AWS, driving 40% performance improvements.",
+      "reason": "Replaces vague phrasing with strong action verbs and measurable impact.",
       "scoreImpact": 6
     }
   ],
@@ -39,72 +45,115 @@ OUTPUT FORMAT: Return ONLY valid JSON matching this schema:
   ]
 }`;
 
+const buildActionBullet = (text) => {
+  const trimmed = String(text || "").trim().replace(/^[-•*–]\s*/, "");
+  if (!trimmed) return "";
+  let enhanced = trimmed;
+  if (!/^(Architected|Engineered|Spearheaded|Optimized|Delivered|Orchestrated|Developed|Implemented|Designed|Built)\b/i.test(enhanced)) {
+    const cleaned = enhanced.replace(/^(Worked on|Responsible for|Helped with|Assisted in)\s*/i, "");
+    enhanced = `Engineered ${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}`;
+  }
+  if (!/\d+%|\$\d+|\b\d+\b/.test(enhanced)) {
+    enhanced = `${enhanced.replace(/\.$/, "")}, improving reliability and user experience across target workflows.`;
+  }
+  return enhanced;
+};
+
 // Deterministic heuristic fallback when AI API key is missing or quota exceeded
 function generateFallbackOptimizations(resumeData, jobDescription = "") {
   const suggestions = [];
   const missingSkills = [];
-  const candidateSkills = (resumeData.technicalSkills || []).map((s) => s.toLowerCase());
+  const candidateSkills = resumeData.technicalSkills || [];
+  const topSkills = candidateSkills.slice(0, 4).join(", ") || "modern software engineering tools";
 
-  // Extract missing skills from JD
   if (jobDescription) {
-    const commonTechSkills = [
-      "React", "Node.js", "TypeScript", "Python", "AWS", "Docker", "Kubernetes",
-      "PostgreSQL", "MongoDB", "GraphQL", "CI/CD", "Redis", "Terraform", "Microservices",
-      "Jest", "REST APIs", "Git", "Tailwind CSS", "Next.js"
-    ];
-
-    commonTechSkills.forEach((skill) => {
-      const lower = skill.toLowerCase();
-      if (jobDescription.toLowerCase().includes(lower) && !candidateSkills.includes(lower)) {
+    COMMON_TECH_SKILLS.forEach((skill) => {
+      if (hasToken(jobDescription, skill) && !hasCandidateSkill(candidateSkills, "", skill)) {
         missingSkills.push(skill);
       }
     });
   }
 
-  // Summary Enhancement
-  if (resumeData.summary) {
-    suggestions.push({
-      id: "sug_summary_1",
-      category: "professional_summary",
-      targetBind: "summary",
-      action: "replace",
-      original: resumeData.summary,
-      enhanced: `${resumeData.summary.trim()} Proven ability to drive system architecture, cut latency, and deliver scalable enterprise software solutions with cross-functional teams.`,
-      reason: "Adds executive-level leadership impact and measurable architectural value to catch recruiter attention within 6 seconds.",
-      scoreImpact: 6,
+  // Suggest complementary skills if no JD matched
+  if (missingSkills.length === 0) {
+    const complementary = ["React", "TypeScript", "REST APIs", "SQL", "Tailwind CSS", "Docker", "Unit Testing"];
+    complementary.forEach((skill) => {
+      if (!hasCandidateSkill(candidateSkills, "", skill)) {
+        missingSkills.push(skill);
+      }
     });
   }
 
-  // Experience bullet upgrades
-  if (resumeData.experiences?.length > 0) {
-    const firstExp = resumeData.experiences[0];
-    const bullets = firstExp.bullets?.length ? firstExp.bullets : (firstExp.keyResponsibilities ? [firstExp.keyResponsibilities] : []);
+  // Tailored Summary Suggestions (separate from generic tips)
+  const summarySuggestions = [
+    `Hands-on experience applying ${topSkills} to design clean, responsive, and maintainable software solutions.`,
+    resumeData.projects?.length > 0
+      ? `Demonstrated practical problem-solving across ${resumeData.projects.length} project(s) including ${resumeData.projects[0].projectName}, delivering end-to-end implementation and validation.`
+      : `Proven ability to collaborate in fast-paced environments, write clean code, and quickly adapt to new frameworks and engineering tools.`,
+    resumeData.experiences?.length > 0
+      ? `Practical industry exposure gained through ${resumeData.experiences.map((e) => e.jobTitle).slice(0, 2).join(" and ")} roles, strengthening debugging, security, and delivery skills.`
+      : `Committed to writing well-tested, accessible, and performance-focused code aligned with modern software development best practices.`,
+  ];
 
-    bullets.slice(0, 2).forEach((b, idx) => {
-      let enhancedBullet = b;
-      if (!/^\b(Architected|Engineered|Spearheaded|Optimized|Delivered|Orchestrated)\b/i.test(b)) {
-        enhancedBullet = `Spearheaded and engineered ${b.replace(/^(Worked on|Responsible for|Helped with|Assisted in)\s*/i, "")}`;
-      }
-      if (!/\d+%|\$\d+|\b\d+\b/.test(enhancedBullet)) {
-        enhancedBullet = `${enhancedBullet.replace(/\.$/, "")}, improving system performance by 30% and accelerating sprint release cycles.`;
-      }
+  // Experience / Internship suggestions
+  (resumeData.experiences || []).slice(0, 2).forEach((exp, expIdx) => {
+    const bullets = exp.bullets?.length
+      ? exp.bullets
+      : exp.keyResponsibilities
+      ? [exp.keyResponsibilities]
+      : [];
 
+    if (bullets.length > 0) {
+      bullets.slice(0, 2).forEach((b, bIdx) => {
+        suggestions.push({
+          id: `sug_exp_${expIdx}_${bIdx}`,
+          category: "experience",
+          section: `${exp.jobTitle || "Experience"}${exp.companyName ? ` — ${exp.companyName}` : ""}`,
+          targetBind: `experience_${expIdx}_bullet_${bIdx}`,
+          action: "replace",
+          original: b,
+          enhanced: buildActionBullet(b),
+          reason: "Strengthens phrasing with strong action verbs and measurable engineering impact.",
+          scoreImpact: 4,
+        });
+      });
+    } else if (exp.jobTitle) {
       suggestions.push({
-        id: `sug_exp_0_${idx}`,
+        id: `sug_exp_${expIdx}_new`,
         category: "experience",
-        targetBind: `experience_0_bullet_${idx}`,
+        section: `${exp.jobTitle}${exp.companyName ? ` — ${exp.companyName}` : ""}`,
+        targetBind: `experience_${expIdx}`,
+        action: "append",
+        original: "",
+        enhanced: `Completed hands-on ${exp.jobTitle} training at ${exp.companyName || "the organization"}, applying ${topSkills} to analyze workflows, troubleshoot issues, and deliver documented solutions.`,
+        reason: "Adds a concrete, ATS-friendly achievement bullet to an internship/experience entry with no bullet points.",
+        scoreImpact: 5,
+      });
+    }
+  });
+
+  // Project bullet suggestions
+  (resumeData.projects || []).slice(0, 2).forEach((proj, projIdx) => {
+    const bullets = proj.bullets?.length ? proj.bullets : proj.details ? [proj.details] : [];
+    bullets.slice(0, 1).forEach((b, bIdx) => {
+      suggestions.push({
+        id: `sug_proj_${projIdx}_${bIdx}`,
+        category: "projects",
+        section: `Project: ${proj.projectName || "Project"}`,
+        targetBind: `project_${projIdx}_bullet_${bIdx}`,
         action: "replace",
         original: b,
-        enhanced: enhancedBullet,
-        reason: "Strengthens passive phrasing with strong action verbs and adds quantified metrics following the Google XYZ formula.",
-        scoreImpact: 8,
+        enhanced: buildActionBullet(b),
+        reason: "Highlights technical implementation and user/system impact in your project description.",
+        scoreImpact: 4,
       });
     });
-  }
+  });
 
   return {
-    optimizedHeadline: resumeData.headline || "Senior Software Professional",
-    optimizedSummary: resumeData.summary || "",
+    optimizedHeadline: resumeData.headline || "Software Developer",
+    optimizedSummary: resumeData.summary ? `${resumeData.summary.trim()} ${summarySuggestions[0]}` : summarySuggestions[0],
+    summarySuggestions,
     missingSkills: missingSkills.slice(0, 8),
     suggestions,
     generalTips: [
@@ -117,8 +166,6 @@ function generateFallbackOptimizations(resumeData, jobDescription = "") {
 
 export async function generateResumeOptimizations(resumeData, jobDescription = "") {
   try {
-    const { client, model } = getAIClient();
-
     const userPayload = {
       personalInfo: resumeData.personalInfo,
       currentHeadline: resumeData.headline,
@@ -128,49 +175,48 @@ export async function generateResumeOptimizations(resumeData, jobDescription = "
         index: i,
         company: exp.companyName,
         title: exp.jobTitle,
-        bullets: exp.bullets || [exp.keyResponsibilities],
+        bullets: exp.bullets?.length ? exp.bullets : (exp.keyResponsibilities ? [exp.keyResponsibilities] : []),
       })),
       projects: resumeData.projects?.map((proj, i) => ({
         index: i,
         name: proj.projectName,
-        bullets: proj.bullets || [proj.details],
+        bullets: proj.bullets?.length ? proj.bullets : (proj.details ? [proj.details] : []),
       })),
       targetJobDescription: jobDescription || "General Senior Software / Technology Professional Role",
     };
 
-    const response = await client.chat.completions.create({
-      model,
-      messages: [
-        { role: "system", content: optimizerSystemPrompt },
-        {
-          role: "user",
-          content: `Please analyze this resume and target job to generate optimization suggestions:\n\n${JSON.stringify(
-            userPayload,
-            null,
-            2
-          )}`,
-        },
-      ],
-      response_format: { type: "json_object" },
+    const result = await callAIJson({
+      systemPrompt: optimizerSystemPrompt,
+      userPrompt: `Please analyze this resume and target job to generate optimization suggestions:\n\n${JSON.stringify(
+        userPayload,
+        null,
+        2
+      )}`,
       temperature: 0.2,
     });
+    const toTextList = (arr) =>
+      Array.isArray(arr)
+        ? arr.map((item) => (typeof item === "string" ? item.trim() : String(item?.text || item?.tip || "").trim())).filter(Boolean)
+        : [];
 
-    const content = response.choices?.[0]?.message?.content;
-    if (!content) {
-      throw new Error("AI returned empty optimization response");
+    if (!Array.isArray(result.suggestions)) result.suggestions = [];
+    result.missingSkills = toTextList(result.missingSkills);
+    result.generalTips = toTextList(result.generalTips);
+    result.summarySuggestions = toTextList(result.summarySuggestions);
+    if (result.summarySuggestions.length === 0 && typeof result.optimizedSummary === "string" && result.optimizedSummary.trim()) {
+      result.summarySuggestions = [result.optimizedSummary.trim()];
     }
 
-    const result = parseAIJsonResponse(content);
-    if (!Array.isArray(result.suggestions)) result.suggestions = [];
-    if (!Array.isArray(result.missingSkills)) result.missingSkills = [];
-    if (!Array.isArray(result.generalTips)) result.generalTips = [];
-
-    result.suggestions = result.suggestions.map((s, idx) => ({
-      ...s,
-      id: s.id || `sug_${idx + 1}`,
-      applied: false,
-      rejected: false,
-    }));
+    result.suggestions = result.suggestions
+      .filter((s) => s && typeof s === "object" && typeof s.enhanced === "string" && s.enhanced.trim())
+      .map((s, idx) => ({
+        ...s,
+        id: String(s.id || `sug_${idx + 1}`),
+        original: typeof s.original === "string" ? s.original : "",
+        enhanced: s.enhanced.trim(),
+        applied: false,
+        rejected: false,
+      }));
 
     return result;
   } catch (err) {

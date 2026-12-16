@@ -1,4 +1,5 @@
-// 10-Category Comprehensive ATS Scoring Engine
+// 12-Category Comprehensive ATS Scoring Engine
+import { COMMON_TECH_SKILLS, getSkillAliases, hasToken, hasCandidateSkill } from "../utils/skillMatcher.js";
 
 export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   const safeData = resumeData && typeof resumeData === "object" ? resumeData : {};
@@ -156,19 +157,27 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 4. WORK EXPERIENCE (Weight: 15%)
+  // 4. WORK EXPERIENCE / INTERNSHIPS (Weight: 15%) - Fresher-fair
   // ==========================================
   let expScore = 0;
   const expFeedback = [];
   const expIssues = [];
+  const hasProjectsForFresher = projects.length >= 1;
 
   if (experiences.length === 0) {
-    expScore = 20;
-    expIssues.push("No work experience entries detected. Add your professional history with job titles, companies, and dates.");
-    missingInformation.push("Work Experience History");
+    if (hasProjectsForFresher) {
+      expScore = Math.min(80, 50 + projects.length * 10);
+      expFeedback.push(`Fresher/student profile evaluated fairly using ${projects.length} practical project(s).`);
+      expIssues.push("Consider adding internships or freelance experience as you gain industry exposure.");
+    } else {
+      expScore = 25;
+      expIssues.push("No work experience, internships, or projects detected.");
+      missingInformation.push("Work Experience or Projects");
+    }
   } else {
-    expScore += Math.min(40, experiences.length * 20); // up to 40 for 2+ roles
-    expFeedback.push(`${experiences.length} work experience role(s) structured properly.`);
+    const isInternshipProfile = experiences.every((e) => /intern|trainee|apprentice/i.test(e.jobTitle || ""));
+    expScore += Math.min(45, experiences.length * 22);
+    expFeedback.push(`${experiences.length} ${isInternshipProfile ? "internship/training" : "work experience"} role(s) structured properly.`);
 
     let hasDates = true;
     let hasResponsibilities = true;
@@ -182,15 +191,29 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
     });
 
     if (hasDates) {
-      expScore += 25;
-      expFeedback.push("Employment dates and chronologies provided.");
-    } else {
+      expScore += 20;
+      expFeedback.push("Dates and timelines provided.");
+    } else if (!isInternshipProfile) {
       expIssues.push("One or more experience entries is missing start or end dates.");
+    } else {
+      expScore += 10;
+      expIssues.push("Adding month/year dates to internships helps recruiters gauge duration.");
     }
 
     if (hasResponsibilities && totalBullets >= experiences.length * 2) {
       expScore += 35;
       expFeedback.push(`Contains detailed bullet points (${totalBullets} bullets across roles).`);
+    } else if (hasResponsibilities && totalBullets > 0) {
+      expScore += 22;
+      expIssues.push("Add 2-3 impact bullet points per role to strengthen experience depth.");
+    } else if (isInternshipProfile && hasProjectsForFresher) {
+      expScore += 15;
+      expIssues.push("Add 1-2 concrete bullet points describing tasks/tools used in your internships.");
+      recommendations.push({
+        section: "Internships",
+        priority: "medium",
+        tip: "Add 1-2 concise bullet points under each internship highlighting tools used and outcomes achieved.",
+      });
     } else {
       expIssues.push("Experiences lack sufficient descriptive bullet points.");
       recommendations.push({
@@ -205,7 +228,7 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   categories.workExperience = {
     score: expScore,
     weight: 15,
-    label: "Work Experience",
+    label: "Work Experience / Internships",
     status: expScore >= 80 ? "excellent" : expScore >= 60 ? "good" : "needs_improvement",
     feedback: expFeedback,
     issues: expIssues,
@@ -251,34 +274,107 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 6. KEYWORDS & INDUSTRY TERMINOLOGY (Weight: 10%)
+  // 6. PROJECTS (Weight: 10%)
+  // ==========================================
+  let projScore = 0;
+  const projFeedback = [];
+  const projIssues = [];
+
+  if (projects.length === 0) {
+    projScore = experiences.length >= 2 ? 65 : 30;
+    projIssues.push("No projects listed. Highlighting technical projects strongly boosts fresher and developer ATS profiles.");
+  } else {
+    projScore += Math.min(55, 30 + projects.length * 15);
+    const totalProjBullets = projects.reduce((sum, p) => sum + ((p.bullets && p.bullets.length) || (p.details ? 1 : 0)), 0);
+    if (totalProjBullets >= projects.length * 2) {
+      projScore += 45;
+      projFeedback.push(`${projects.length} project(s) with strong technical descriptions (${totalProjBullets} bullet points).`);
+    } else if (totalProjBullets > 0) {
+      projScore += 25;
+      projFeedback.push(`${projects.length} project(s) detected.`);
+      projIssues.push("Expand project descriptions with technologies used and measurable outcomes.");
+    } else {
+      projIssues.push("Projects lack descriptive bullet points explaining implementation and tech stack.");
+    }
+  }
+  projScore = Math.min(100, projScore);
+  categories.projects = {
+    score: projScore,
+    weight: 10,
+    label: "Projects",
+    status: projScore >= 80 ? "excellent" : projScore >= 60 ? "good" : "needs_improvement",
+    feedback: projFeedback,
+    issues: projIssues,
+  };
+
+  // ==========================================
+  // 7. CERTIFICATIONS (Weight: 5%)
+  // ==========================================
+  let certScore = 50;
+  const certFeedback = [];
+  const certIssues = [];
+
+  if (certifications.length >= 2) {
+    certScore = 100;
+    certFeedback.push(`${certifications.length} relevant certifications/trainings listed.`);
+  } else if (certifications.length === 1) {
+    certScore = 80;
+    certFeedback.push("1 certification listed. Adding relevant technical certifications further strengthens credibility.");
+  } else {
+    certScore = 50;
+    certIssues.push("No certifications listed. Adding verified industry or course certifications can improve recruiter trust.");
+  }
+  categories.certifications = {
+    score: certScore,
+    weight: 5,
+    label: "Certifications",
+    status: certScore >= 80 ? "excellent" : certScore >= 60 ? "good" : "needs_improvement",
+    feedback: certFeedback,
+    issues: certIssues,
+  };
+
+  // ==========================================
+  // 8. KEYWORDS & INDUSTRY TERMINOLOGY (Weight: 5%)
   // ==========================================
   let kwScore = 70;
   const kwFeedback = [];
   const kwIssues = [];
 
-  // Count domain keywords
-  const combinedText = (rawText || JSON.stringify(resumeData)).toLowerCase();
+  const combinedText = [
+    rawText,
+    personalInfo.fullName,
+    summary,
+    ...technicalSkills,
+    ...softSkills,
+    ...experiences.flatMap((e) => [e.jobTitle, e.companyName, e.keyResponsibilities, ...(e.bullets || [])]),
+    ...projects.flatMap((p) => [p.projectName, p.details, ...(p.bullets || []), ...(p.skills || [])]),
+    ...certifications.map((c) => `${c.certificationName} ${c.issuingOrganization}`),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
   const commonTechKWs = [
     "api", "database", "cloud", "agile", "architecture", "microservices", "testing",
-    "git", "ci/cd", "deployment", "scalable", "performance", "security", "optimization"
+    "git", "ci/cd", "deployment", "scalable", "performance", "security", "optimization",
+    "python", "javascript", "html", "css", "validation", "recommendation"
   ];
   const matchedTechKWs = commonTechKWs.filter((kw) => combinedText.includes(kw));
 
-  if (matchedTechKWs.length >= 8) {
+  if (matchedTechKWs.length >= 6) {
     kwScore = 95;
     kwFeedback.push(`Strong industry terminology density (${matchedTechKWs.length} core domain terms detected).`);
-  } else if (matchedTechKWs.length >= 4) {
+  } else if (matchedTechKWs.length >= 3) {
     kwScore = 80;
-    kwFeedback.push("Moderate domain keyword coverage.");
+    kwFeedback.push(`Moderate domain keyword coverage (${matchedTechKWs.length} terms detected).`);
   } else {
     kwScore = 55;
-    kwIssues.push("Low frequency of industry standard terms (e.g. CI/CD, APIs, Cloud, Database, Architecture).");
+    kwIssues.push("Low frequency of industry standard terms (e.g. APIs, Testing, Architecture, CI/CD, Performance).");
   }
 
   categories.keywords = {
     score: kwScore,
-    weight: 10,
+    weight: 5,
     label: "Keywords & Terminology",
     status: kwScore >= 80 ? "excellent" : kwScore >= 60 ? "good" : "needs_improvement",
     feedback: kwFeedback,
@@ -286,10 +382,10 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 7. RESUME FORMATTING (Weight: 10%)
+  // 9. RESUME FORMATTING (Weight: 5%)
   // ==========================================
   let formatScore = 85;
-  const formatFeedback = ["Standard standard section headings recognized by ATS parsers."];
+  const formatFeedback = ["Standard section headings recognized by ATS parsers."];
   const formatIssues = [];
 
   if (rawText.length > 15000) {
@@ -299,12 +395,11 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
     formatFeedback.push("Document length is well within standard limits for fast ATS parsing.");
   }
 
-  // Check section coverage
   let recognizedSections = 0;
   if (personalInfo.fullName) recognizedSections++;
   if (summary) recognizedSections++;
   if (technicalSkills.length > 0) recognizedSections++;
-  if (experiences.length > 0) recognizedSections++;
+  if (experiences.length > 0 || projects.length > 0) recognizedSections++;
   if (education.length > 0) recognizedSections++;
 
   if (recognizedSections >= 4) {
@@ -317,7 +412,7 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
 
   categories.formatting = {
     score: formatScore,
-    weight: 10,
+    weight: 5,
     label: "Resume Formatting",
     status: formatScore >= 80 ? "excellent" : formatScore >= 60 ? "good" : "needs_improvement",
     feedback: formatFeedback,
@@ -325,25 +420,24 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 8. ACHIEVEMENTS & QUANTIFIABLE RESULTS (Weight: 10%)
+  // 10. ACHIEVEMENTS & QUANTIFIABLE RESULTS (Weight: 5%)
   // ==========================================
   let achScore = 40;
   const achFeedback = [];
   const achIssues = [];
 
-  // Check for numbers, percentages, metrics ($2M, 35%, 10x, 500 users)
   const metricRegex = /(\b\d+%\b|\$\d+[\d,.]*[kKmMbB]?|\b\d+\s*(?:ms|seconds|minutes|hours|days|x|users|clients|engineers|members|projects|requests|transactions)\b)/gi;
-  const matches = (rawText || JSON.stringify(experiences)).match(metricRegex) || [];
+  const matches = combinedText.match(metricRegex) || [];
 
   if (matches.length >= 6) {
     achScore = 95;
     achFeedback.push(`Outstanding use of quantified achievements (${matches.length} metric points detected).`);
-  } else if (matches.length >= 3) {
+  } else if (matches.length >= 2) {
     achScore = 75;
-    achFeedback.push(`Found ${matches.length} measurable metrics in your experience.`);
+    achFeedback.push(`Found ${matches.length} measurable metrics in your resume.`);
   } else {
     achScore = 45;
-    achIssues.push("Few or no measurable metrics detected (e.g., '% improvement', '$ saved', 'X users served').");
+    achIssues.push("Few or no measurable metrics detected (e.g., '% improvement', 'X users served', latency/time saved).");
     recommendations.push({
       section: "Achievements",
       priority: "high",
@@ -353,7 +447,7 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
 
   categories.achievements = {
     score: achScore,
-    weight: 10,
+    weight: 5,
     label: "Quantifiable Achievements",
     status: achScore >= 80 ? "excellent" : achScore >= 60 ? "good" : "needs_improvement",
     feedback: achFeedback,
@@ -361,24 +455,26 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 9. READABILITY & ACTION VERBS (Weight: 5%)
+  // 11. READABILITY & ACTION VERBS (Weight: 5%)
   // ==========================================
   let readScore = 80;
   const readFeedback = [];
   const readIssues = [];
 
-  // Check for strong action verbs
   const actionVerbs = [
     "designed", "developed", "architected", "engineered", "implemented", "delivered",
-    "spearheaded", "optimized", "orchestrated", "reduced", "increased", "led", "managed"
+    "spearheaded", "optimized", "orchestrated", "reduced", "increased", "led", "managed", "built", "used"
   ];
   const foundVerbs = actionVerbs.filter((v) => combinedText.includes(v));
 
-  if (foundVerbs.length >= 6) {
+  if (foundVerbs.length >= 5) {
     readScore = 95;
     readFeedback.push(`High density of strong action verbs (${foundVerbs.slice(0, 5).join(", ")}, etc.).`);
+  } else if (foundVerbs.length >= 3) {
+    readScore = 80;
+    readFeedback.push(`Good action verbs detected (${foundVerbs.join(", ")}).`);
   } else {
-    readScore = 65;
+    readScore = 60;
     readIssues.push("Lacks strong action verbs to begin bullet points. Avoid passive voice like 'Responsible for'.");
   }
 
@@ -392,35 +488,62 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
   };
 
   // ==========================================
-  // 10. JOB DESCRIPTION RELEVANCE (Weight: 5%)
+  // 12. JOB DESCRIPTION RELEVANCE & KEYWORDS (Weight: 5%)
   // ==========================================
-  let jdScore = 75; // baseline standard if no JD provided
+  let jdScore = 75;
   const jdFeedback = [];
   const jdIssues = [];
+  const matchingSkills = [];
+  const missingSkills = [];
+  const matchingKeywords = [];
+  const missingKeywords = [];
 
-  if (jobDescription && jobDescription.trim().length > 30) {
+  if (jobDescription && jobDescription.trim().length > 20) {
+    COMMON_TECH_SKILLS.forEach((sk) => {
+      const aliases = getSkillAliases(sk);
+      if (aliases.some((a) => hasToken(jobDescription, a))) {
+        if (hasCandidateSkill(technicalSkills, combinedText, sk)) {
+          matchingSkills.push(sk);
+        } else {
+          missingSkills.push(sk);
+        }
+      }
+    });
+
     const jdTokens = jobDescription
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length > 3);
+      .filter((w) => w.length > 3 && !["with", "have", "must", "that", "this", "from", "will", "your", "team", "work", "experience", "looking", "role"].includes(w));
     const uniqueJdWords = [...new Set(jdTokens)];
 
-    let matchCount = 0;
     uniqueJdWords.forEach((word) => {
-      if (combinedText.includes(word)) matchCount++;
+      if (hasToken(combinedText, word)) {
+        if (matchingKeywords.length < 15) matchingKeywords.push(word);
+      } else if (missingKeywords.length < 15) {
+        missingKeywords.push(word);
+      }
     });
 
-    const matchRatio = uniqueJdWords.length > 0 ? matchCount / uniqueJdWords.length : 0;
-    jdScore = Math.round(Math.min(100, matchRatio * 150)); // scaled
+    const totalChecks = matchingSkills.length + missingSkills.length;
+    const matchRatio = totalChecks > 0
+      ? matchingSkills.length / totalChecks
+      : (uniqueJdWords.length > 0 ? matchingKeywords.length / uniqueJdWords.length : 0);
+    jdScore = Math.round(Math.min(100, Math.max(15, matchRatio * 100)));
 
     if (jdScore >= 75) {
-      jdFeedback.push(`Strong alignment with target Job Description keywords (${Math.round(matchRatio * 100)}% match).`);
+      jdFeedback.push(`Strong alignment with target Job Description (${Math.round(matchRatio * 100)}% skill/keyword match).`);
     } else {
-      jdIssues.push(`Job description match is modest (${jdScore}%). Missing specific keywords mentioned in the job post.`);
+      jdIssues.push(`Job description match is ${jdScore}%. Missing target keywords: ${missingSkills.slice(0, 4).join(", ") || missingKeywords.slice(0, 4).join(", ")}.`);
     }
   } else {
-    jdFeedback.push("Scored against industry-wide baseline ATS standards (attach a Job Description for tailored matching).");
+    COMMON_TECH_SKILLS.forEach((sk) => {
+      if (hasCandidateSkill(technicalSkills, combinedText, sk)) {
+        matchingSkills.push(sk);
+      }
+    });
+    matchedTechKWs.forEach((kw) => matchingKeywords.push(kw));
+    jdFeedback.push("General ATS mode: scored against baseline standards (paste a Job Description for tailored matching).");
   }
 
   categories.jdRelevance = {
@@ -461,6 +584,10 @@ export function calculateAtsScore(resumeData = {}, jobDescription = "") {
     strengths: strengths.slice(0, 5),
     weaknesses: weaknesses.slice(0, 5),
     missingInformation,
+    matchingSkills,
+    missingSkills,
+    matchingKeywords,
+    missingKeywords,
     recommendations,
     disclaimer:
       "This ATS score is an estimated compatibility assessment based on modern applicant tracking algorithms and recruitment best practices, not an absolute guarantee from any specific employer system.",

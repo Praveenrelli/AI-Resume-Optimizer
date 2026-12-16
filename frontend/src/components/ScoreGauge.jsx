@@ -11,7 +11,7 @@ export const ScoreGauge = ({ score = 0, size = "md", label = "Overall ATS Score"
         stroke: "#16A34A",
         bg: "bg-[#16A34A]/10 dark:bg-emerald-950/30",
         border: "border-[#16A34A]/30",
-        badge: "Excellent Compatibility",
+        badge: "Excellent",
       };
     }
     if (s >= 65) {
@@ -20,7 +20,16 @@ export const ScoreGauge = ({ score = 0, size = "md", label = "Overall ATS Score"
         stroke: "#D97706",
         bg: "bg-[#D97706]/10 dark:bg-amber-950/30",
         border: "border-[#D97706]/30",
-        badge: "Good - Needs Minor Tuning",
+        badge: "Good",
+      };
+    }
+    if (s >= 50) {
+      return {
+        text: "text-[#D97706] dark:text-amber-400",
+        stroke: "#D97706",
+        bg: "bg-[#D97706]/10 dark:bg-amber-950/30",
+        border: "border-[#D97706]/30",
+        badge: "Needs Improvement",
       };
     }
     return {
@@ -28,7 +37,7 @@ export const ScoreGauge = ({ score = 0, size = "md", label = "Overall ATS Score"
       stroke: "#DC2626",
       bg: "bg-[#DC2626]/10 dark:bg-rose-950/30",
       border: "border-[#DC2626]/30",
-      badge: "Needs Significant Optimization",
+      badge: "Poor",
     };
   };
 

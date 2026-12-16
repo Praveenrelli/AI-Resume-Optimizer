@@ -24,15 +24,17 @@ export const uploadResumeApi = (formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 
+export const createResumeApi = (data) => api.post("/resumes", data);
 export const getResumesApi = () => api.get("/resumes");
 export const getResumeByIdApi = (id) => api.get(`/resumes/${id}`);
 export const updateResumeApi = (id, data) => api.put(`/resumes/${id}`, data);
+export const saveResumeVersionApi = (id, payload) => api.post(`/resumes/${id}/versions`, payload);
 export const deleteResumeApi = (id) => api.delete(`/resumes/${id}`);
 
 // ATS Scores
 export const getAtsScoreApi = (resumeId) => api.get(`/ats/${resumeId}`);
-export const recalculateAtsScoreApi = (resumeId, targetJobDescription) =>
-  api.post(`/ats/recalculate/${resumeId}`, { targetJobDescription });
+export const recalculateAtsScoreApi = (resumeId, targetJobDescription, resumeData) =>
+  api.post(`/ats/recalculate/${resumeId}`, { targetJobDescription, ...(resumeData ? { resumeData } : {}) });
 
 // Optimizations
 export const getOptimizationSuggestionsApi = (resumeId, jobDescription) =>

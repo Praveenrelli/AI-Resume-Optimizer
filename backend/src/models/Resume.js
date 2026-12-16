@@ -39,6 +39,18 @@ const certificationSchema = new mongoose.Schema({
   credentialUrl: { type: String, default: null },
 });
 
+const resumeVersionSchema = new mongoose.Schema({
+  versionType: {
+    type: String,
+    enum: ["original", "optimized", "final"],
+    required: true,
+  },
+  label: { type: String, default: "" },
+  atsScore: { type: Number, default: null },
+  data: { type: mongoose.Schema.Types.Mixed, required: true },
+  createdAt: { type: Date, default: Date.now },
+});
+
 const resumeSchema = new mongoose.Schema(
   {
     userId: {
@@ -105,6 +117,7 @@ const resumeSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    versions: [resumeVersionSchema],
   },
   { timestamps: true }
 );
